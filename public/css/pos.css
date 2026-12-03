@@ -1,0 +1,30 @@
+/* POS till (spec Section 7) */
+[hidden]{display:none !important}
+.pos-body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.pos-top{display:flex;gap:14px;align-items:center;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.pos{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 430px;min-height:0}
+.pos-picker,.pos-cart{overflow:auto;padding:12px}
+.pos-cart{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.pos-cart>*{flex-shrink:0}
+.pos-row{display:flex;gap:8px;align-items:center;margin-bottom:0}
+.pos-row.between{justify-content:space-between}
+.pos-picker .pos-row{margin-bottom:10px}
+.pos-label{width:92px;flex-shrink:0;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tiles>p{grid-column:1/-1}
+.tile{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;font:inherit}
+.tile:hover{border-color:var(--primary)}.tile:disabled{opacity:.5;cursor:not-allowed}
+.tile img{width:100%;height:80px;object-fit:contain}
+.tile .price{color:var(--primary);font-weight:700}
+.tiles.classic{grid-template-columns:1fr;gap:4px}
+.tiles.classic .tile{flex-direction:row;align-items:center;gap:14px}.tiles.classic .tile b{flex:1}.tiles.classic .tile img{width:32px;height:32px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 62px 90px 96px 32px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.line-name{display:flex;flex-direction:column}
+.line input{padding:6px}.line input[readonly]{background:var(--bg);color:var(--muted)}
+.line-total{text-align:right}
+.totals{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:4px 0}
+.totals dd{margin:0;text-align:right}.totals .grand{font-size:20px;font-weight:700}
+.pos-complete{width:100%;padding:13px;font-size:16px}
+.pos-modal{position:fixed;inset:0;background:rgba(10,14,24,.45);display:flex;align-items:center;justify-content:center;z-index:20}
+.pos-modal .card{width:min(380px,92vw);margin:0}
+@media(max-width:900px){.pos-body{height:auto;overflow:auto}.pos{grid-template-columns:1fr}.pos-cart{border-left:0}}

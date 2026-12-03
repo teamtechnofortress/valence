@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests;
+
+use App\Models\Role;
+use App\Models\User;
+use App\Services\BusinessProvisioner;
+use App\Support\BusinessContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+
+abstract class TestCase extends BaseTestCase
+{
+    use RefreshDatabase;
+
+    public const PASSWORD = 'password123';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+    }
+
+    /** Register a new business (Free plan) and return its Owner. */
+    protected function registerBusiness(array $over = []): User
+    {
+        static $n = 0;
+        $n++;
+
+        return app(BusinessProvisioner::class)->register($over + [
+            'business_name' => "Test Drinks $n",
+            'name' => "Owner $n",
+            'email' => "owner$n@example.test",
+            'password' => self::PASSWORD,
+            'phone' => '08031234567',
+            'state' => 'Lagos',
+        ]);
+    }
+
+    /** Add a team member holding a seeded (or named) role in the owner's business. */
+    protected function addMember(User $owner, string $roleName, array $over = []): User
+    {
+        static $m = 0;
+        $m++;
+        $role = Role::withoutGlobalScope('business')->where('business_id', $owner->business_id)->where('name', $roleName)->firstOrFail();
+
+        return User::withoutGlobalScope('business')->create($over + [
+            'business_id' => $owner->business_id,
+            'role_id' => $role->id,
+            'name' => "$roleName $m",
+            'username' => User::makeUsername($owner->business->code, "$roleName $m"),
+            'email' => strtolower(str_replace(' ', '', $roleName))."$m@example.test",
+            'password' => self::PASSWORD,
+            'status' => 'active',
+        ]);
+    }
+
+    protected function role(User $owner, string $name): Role
+    {
+        return Role::withoutGlobalScope('business')->where('business_id', $owner->business_id)->where('name', $name)->firstOrFail();
+    }
+
+    /** Act as a user through the real session guard. */
+    protected function signedIn(User $user)
+    {
+        return $this->actingAs($user);
+    }
+}

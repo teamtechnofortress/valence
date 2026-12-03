@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\Service;
+use App\Rules\NigerianPhone;
+use App\Services\AuthorizationCodes;
+use App\Services\Checkout;
+use App\Services\Settings;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+/** POS / New Sale — /sales/create (spec Section 7). */
+class PosController extends Controller
+{
+    public function __construct(private Settings $settings, private Checkout $checkout) {}
+
+    public function create(Request $request, AuthorizationCodes $codes)
+    {
+        $user = $request->user();
+        $bid = $user->business_id;
+        $get = fn (string $key) => $this->settings->get($bid, $key);
+        $bulk = (bool) $get('bulk_sale');
+
+        // Cost is deliberately not sent to the till.
+        $products = Product::with(['variants', 'bulkPrices'])->where('status', 'active')->orderBy('name')->get()
+            ->map(fn (Product $p) => [
+                'type' => 'product',
+                'id' => $p->id,
+                'name' => $p->name,
+                'sku' => $p->sku,
+                'barcode' => $p->barcode,
+                'category' => $p->category_id,
+                'price' => $p->selling_price,
+                'stock' => (float) $p->stock,
+                'unit' => $p->unit,
+                'image' => $get('product_images') ? $p->image_url : null,
+                'variants' => $p->has_variants ? $p->variants->map(fn ($v) => [
+                    'id' => $v->id, 'label' => $v->label(), 'sku' => $v->sku, 'barcode' => $v->barcode,
+                    'price' => $v->selling_price, 'stock' => (float) $v->stock,
+                ])->values() : [],
+                'bulk' => $bulk && $p->allow_bulk_sale ? $p->bulkPrices->map(fn ($t) => [
+                    'id' => $t->id, 'unit' => $t->bulk_unit, 'per' => $t->units_per_bulk, 'price' => $t->price,
+                ])->values() : [],
+            ]);
+
+        $services = Service::where('status', 'active')->orderBy('name')->get()->map(fn (Service $s) => [
+            'type' => 'service', 'id' => $s->id, 'name' => $s->name, 'category' => $s->category_id, 'price' => $s->price,
+        ]);
+
+        $zone = $get('timezone');
+
+        return view('pos.till', [
+            'store' => $user->store(),
+            'till' => [
+                'products' => $products,
+                'services' => $services,
+                'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
+                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status']),
+                'methods' => $this->checkout->methods($bid),
+                'tenders' => $this->checkout->tenders($bid),
+                'tax' => $this->checkout->taxFor($bid),
+                'maxDiscount' => $this->settings->maxDiscountFor($bid, $user->role_id),
+                'canPrice' => $user->hasPermission('sales.alter_price') && $get('price_override'),
+                'canBackdate' => $user->hasPermission('sales.backdate') && $get('backdated_sales'),
+                'canComplete' => $user->hasPermission('sales.complete'),
+                'canAddCustomer' => $user->hasPermission('customers.create'),
+                'decimals' => (bool) $get('decimal_quantity'),
+                'negativeStock' => (bool) $get('negative_stock'),
+                'needsCode' => $codes->required($user, 'credit_sale'),
+                'creditDays' => (int) $get('credit_term_days'),
+                'today' => Carbon::now($zone)->toDateString(),
+                'timezone' => $zone,
+                'layout' => $get('display_mode'),
+                'token' => (string) Str::uuid(),
+                'urls' => [
+                    'complete' => route('sales.store'),
+                    'customer' => route('sales.customer'),
+                    'code' => route('sales.code'),
+                ],
+            ],
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $input = $request->validate([
+            'token' => ['required', 'string', 'max:64'],
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.type' => ['required', 'in:product,service'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.variant_id' => ['nullable', 'integer'],
+            'items.*.bulk_id' => ['nullable', 'integer'],
+            'items.*.qty' => ['required'],
+            'items.*.price' => ['nullable'],
+            'expected_total' => ['required', 'integer', 'min:0'],
+            'customer_id' => ['nullable', 'integer'],
+            'discount_type' => ['nullable', 'in:amount,percent'],
+            'discount_value' => ['nullable'],
+            'method' => ['required', 'string', 'max:60'],
+            'amount_paid' => ['nullable'],
+            'deposit_method' => ['nullable', 'string', 'max:60'],
+            'payments' => ['nullable', 'array', 'max:10'],
+            'payments.*.method' => ['nullable', 'string', 'max:60'],
+            'payments.*.amount' => ['nullable'],
+            'on_credit' => ['nullable', 'boolean'],
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'sale_date' => ['nullable', 'date_format:Y-m-d'],
+            'auth_code' => ['nullable', 'string', 'max:10'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ], ['items.required' => 'The cart is empty.']);
+
+        $sale = $this->checkout->complete($request->user(), $input);
+
+        return response()->json([
+            'number' => $sale->number,
+            'receipt' => route('sales.receipt', ['sale' => $sale, 'new' => 1]),
+        ], 201);
+    }
+
+    public function storeCustomer(Request $request)
+    {
+        $v = $request->validate(['name' => ['required', 'string', 'max:150'], 'phone' => ['nullable', new NigerianPhone]]);
+        $customer = Customer::create(['name' => $v['name'], 'phone' => NigerianPhone::normalize($v['phone'] ?? null), 'status' => 'active']);
+
+        return response()->json($customer->only('id', 'name', 'phone', 'status'), 201);
+    }
+
+    public function sendCode(Request $request, AuthorizationCodes $codes)
+    {
+        $codes->issue($request->user(), 'credit_sale');
+
+        return response()->json(['sent' => true]);
+    }
+
+    public function receipt(Request $request, Sale $sale)
+    {
+        $user = $request->user();
+        // Without "view all team transactions" a user sees only their own sales.
+        abort_unless($sale->user_id === $user->id || $user->hasPermission('dashboard.view_all_team'), 403, 'You can only open your own receipts.');
+
+        $keys = ['receipt_style', 'receipt_header', 'receipt_footer', 'tax_id', 'payment_instructions', 'receipt_paper_width',
+            'receipt_margin', 'receipt_text_size', 'receipt_show_customer', 'receipt_auto_print', 'show_tax_on_receipt'];
+
+        return view('pos.receipt', [
+            'sale' => $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund']),
+            'business' => $user->business,
+            'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $this->settings->get($user->business_id, $k)])->all(),
+            'isNew' => $request->boolean('new'),
+        ]);
+    }
+}

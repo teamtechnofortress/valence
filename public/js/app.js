@@ -1,0 +1,34 @@
+(function(){
+  var sb=document.getElementById('sidebar');
+  document.querySelectorAll('[data-toggle-sidebar]').forEach(function(b){b.addEventListener('click',function(){
+    if(window.innerWidth<=900){sb.classList.toggle('open')}else{sb.classList.toggle('collapsed')}
+  })});
+  document.querySelectorAll('.dropdown>button').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();b.parentNode.classList.toggle('open')})});
+  document.addEventListener('click',function(){document.querySelectorAll('.dropdown.open').forEach(function(d){d.classList.remove('open')})});
+  // Select-all for permission grids
+  document.querySelectorAll('[data-select-all]').forEach(function(box){box.addEventListener('change',function(){
+    var scope=document.querySelector(box.getAttribute('data-select-all'));
+    scope.querySelectorAll('input[type=checkbox]:not(:disabled)').forEach(function(c){c.checked=box.checked})
+  })});
+  document.querySelectorAll('[data-group-all]').forEach(function(box){box.addEventListener('change',function(){
+    box.closest('.perm-group').querySelectorAll('input[name="permissions[]"]:not(:disabled)').forEach(function(c){c.checked=box.checked})
+  })});
+  // Command palette (Ctrl+K)
+  var bg=document.getElementById('palette'); if(!bg) return;
+  var input=bg.querySelector('input'), list=bg.querySelector('ul'), items=window.PALETTE_ITEMS||[], sel=0;
+  function render(){var q=input.value.toLowerCase();var shown=items.filter(function(i){return i.label.toLowerCase().indexOf(q)>-1});
+    list.innerHTML='';shown.forEach(function(i,n){var li=document.createElement('li');var a=document.createElement('a');a.href=i.url;a.className=n===sel?'sel':'';
+      a.innerHTML='<span></span><span class="muted small"></span>';a.children[0].textContent=i.label;a.children[1].textContent=i.group;li.appendChild(a);list.appendChild(li)});
+    return shown}
+  function open(){bg.classList.add('open');input.value='';sel=0;render();input.focus()}
+  function close(){bg.classList.remove('open')}
+  document.querySelectorAll('[data-open-palette]').forEach(function(b){b.addEventListener('click',open)});
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open()}
+    else if(e.key==='Escape'){close()}
+    else if(bg.classList.contains('open')&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();var s=render();sel=(sel+(e.key==='ArrowDown'?1:-1)+s.length)%s.length;render()}
+    else if(bg.classList.contains('open')&&e.key==='Enter'){var s2=render();if(s2[sel]){location.href=s2[sel].url}}
+  });
+  input.addEventListener('input',function(){sel=0;render()});
+  bg.addEventListener('click',function(e){if(e.target===bg)close()});
+})();
