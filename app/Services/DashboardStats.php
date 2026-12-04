@@ -1,0 +1,310 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Credit;
+use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Refund;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleReturn;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * The figures on the dashboard (spec Section 6, plus the client's three: money received,
+ * debt and returned value). Days and months are the business's own, not UTC.
+ * Without "view all team transactions" every sales figure covers the user's own sales only.
+ */
+class DashboardStats
+{
+    /** A line counts as a "case" when sold in bulk, or when the product itself is counted this way. */
+    private const CASE_UNITS = ['Crate', 'Carton', 'Pack', 'Case'];
+
+    public function __construct(private Settings $settings) {}
+
+    public function for(User $user): array
+    {
+        $zone = $this->settings->get($user->business_id, 'timezone');
+        $now = Carbon::now($zone);
+        $month = $now->copy()->startOfMonth();
+        $lastMonth = $month->copy()->subMonthNoOverflow();
+
+        // Month so far is compared with the same stretch of last month, not the whole of it.
+        $periods = [
+            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay()],
+            'yesterday' => [$now->copy()->subDay()->startOfDay(), $now->copy()->subDay()->endOfDay()],
+            'month' => [$month, $now->copy()->endOfDay()],
+            'last' => [$lastMonth, $now->copy()->subMonthNoOverflow()->endOfDay()],
+        ];
+
+        $can = [
+            'money' => $user->hasPermission('sales.view'),
+            'debt' => $user->hasPermission('credits.view'),
+            'profit' => $user->hasPermission('dashboard.view_all_team') && $user->hasPermission('reports.view'),
+            'stock' => $user->hasPermission('products.view'),
+            'customers' => $user->hasPermission('customers.view'),
+        ];
+
+        return [
+            'can' => $can,
+            'ownOnly' => ! $user->hasPermission('dashboard.view_all_team'),
+            'money' => $can['money'] ? $this->money($user, $periods) : null,
+            'sales' => $can['money'] ? $this->sales($user, $periods, $zone, $can['profit']) : null,
+            'debt' => $can['debt'] ? $this->debt($user, $now) : null,
+            'stock' => $can['stock'] ? $this->stock($user) : null,
+            'customers' => $can['customers'] ? [
+                'total' => Customer::where('type', 'customer')->count(),
+                'month' => Customer::where('type', 'customer')->where('created_at', '>=', $month->copy()->utc())->count(),
+            ] : null,
+        ];
+    }
+
+    private function visible(User $user): Builder
+    {
+        return Sale::query()->visibleTo($user);
+    }
+
+    private function within($moment, array $period): bool
+    {
+        return Carbon::parse($moment, 'UTC')->betweenIncluded(...$period);
+    }
+
+    /**
+     * Cash basis: what came in at the till (never store credit, which is not new money),
+     * less what was handed back through refunds and returns.
+     *
+     * ponytail: debt repayments are not recorded anywhere yet. When Credit Sales is built,
+     * they must be added here.
+     */
+    private function money(User $user, array $periods): array
+    {
+        $ids = fn () => $this->visible($user)->select('id');
+        $paid = fn () => Payment::whereIn('sale_id', $ids())->where('method', '!=', Checkout::STORE_CREDIT);
+
+        $since = $periods['last'][0]->copy()->utc();
+        // A payment belongs to the day of its sale, so back-dated and imported sales land correctly.
+        $dates = $this->visible($user)->where('sold_at', '>=', $since)->pluck('sold_at', 'id');
+        $in = $paid()->whereIn('sale_id', $this->visible($user)->where('sold_at', '>=', $since)->select('id'))
+            ->get(['sale_id', 'method', 'amount'])
+            ->map(fn ($p) => ['at' => $dates[$p->sale_id], 'method' => $p->method, 'amount' => (int) $p->amount]);
+
+        $refunds = Refund::whereIn('sale_id', $ids())->where('refunded_at', '>=', $since)->with('sale')->get();
+        $returns = SaleReturn::whereIn('sale_id', $ids())->where('returned_at', '>=', $since)->where('status', '!=', 'swapped')->get();
+
+        $out = $refunds->map(fn ($r) => ['at' => $r->refunded_at, 'amount' => (int) $r->amount])
+            ->concat($returns->map(fn ($r) => ['at' => $r->returned_at, 'amount' => (int) $r->money_back]));
+
+        // Goods that came back: partial returns plus whole sales that were refunded.
+        $goods = $returns->map(fn ($r) => ['at' => $r->returned_at, 'amount' => (int) $r->value])
+            ->concat($refunds->map(fn ($r) => ['at' => $r->refunded_at, 'amount' => $r->sale->netTotal()]));
+
+        $sum = fn (Collection $rows, string $p) => (int) $rows->filter(fn ($r) => $this->within($r['at'], $periods[$p]))->sum('amount');
+        $count = fn (Collection $rows) => $rows->filter(fn ($r) => $this->within($r['at'], $periods['month']))->count();
+
+        $figures = [];
+        foreach (array_keys($periods) as $p) {
+            $figures[$p] = [
+                'in' => $sum($in, $p),
+                'out' => $sum($out, $p),
+                'received' => $sum($in, $p) - $sum($out, $p),
+                'returned' => $sum($goods, $p),
+            ];
+        }
+
+        return $figures + [
+            'allTime' => (int) $paid()->sum('amount')
+                - (int) Refund::whereIn('sale_id', $ids())->sum('amount')
+                - (int) SaleReturn::whereIn('sale_id', $ids())->sum('money_back'),
+            'returnCount' => $count($returns->map(fn ($r) => ['at' => $r->returned_at])),
+            'refundCount' => $count($refunds->map(fn ($r) => ['at' => $r->refunded_at])),
+            'methods' => $this->shares($in->filter(fn ($r) => $this->within($r['at'], $periods['month']))
+                ->groupBy('method')->map(fn ($rows) => (int) $rows->sum('amount'))),
+        ];
+    }
+
+    private function sales(User $user, array $periods, string $zone, bool $withProfit): array
+    {
+        $since = $periods['last'][0]->copy()->utc();
+        $kept = fn () => $this->visible($user)->where('status', 'completed')->where('sold_at', '>=', $since);
+
+        $sales = $kept()->get(['id', 'sold_at', 'total', 'tax', 'returned_total']);
+        $items = SaleItem::whereIn('sale_id', $kept()->select('id'))
+            ->get(['sale_id', 'product_id', 'name', 'quantity', 'returned_quantity', 'bulk_unit', 'unit_cost', 'line_total'])
+            ->groupBy('sale_id');
+        $products = Product::withTrashed()->with('category')
+            ->whereIn('id', $items->flatten(1)->pluck('product_id')->filter()->unique())->get()->keyBy('id');
+
+        $figures = [];
+        foreach ($periods as $name => $period) {
+            $figures[$name] = ['revenue' => 0, 'count' => 0, 'cases' => 0.0, 'profit' => 0];
+        }
+
+        $trend = [];
+        for ($i = 29; $i >= 0; $i--) {
+            $trend[$periods['today'][0]->copy()->subDays($i)->toDateString()] = 0;
+        }
+
+        $top = $categories = $uncosted = [];
+
+        foreach ($sales as $sale) {
+            $net = $sale->netTotal();
+            $day = $sale->sold_at->copy()->setTimezone($zone)->toDateString();
+            if (isset($trend[$day])) {
+                $trend[$day] += $net;
+            }
+
+            $cases = 0.0;
+            $cost = 0.0;
+            $lines = [];
+            foreach ($items->get($sale->id, []) as $item) {
+                $quantity = (float) $item->quantity;
+                $left = $quantity - (float) $item->returned_quantity;
+                if ($left <= 0) {
+                    continue;
+                }
+                $product = $products->get($item->product_id);
+                $isCase = $item->bulk_unit !== null || ($product && in_array($product->unit, self::CASE_UNITS, true));
+                $cases += $isCase ? $left : 0;
+                $cost += $item->unit_cost * $left;
+                $lines[] = [$item, $product, $isCase ? $left : 0.0, (int) round($item->line_total * $left / $quantity)];
+            }
+
+            // Tax is not profit; a part-returned sale keeps only its share of what was charged.
+            $profit = $sale->total > 0 ? (int) round(($sale->total - $sale->tax) * $net / $sale->total - $cost) : 0;
+
+            foreach ($periods as $name => $period) {
+                if (! $this->within($sale->sold_at, $period)) {
+                    continue;
+                }
+                $figures[$name]['revenue'] += $net;
+                $figures[$name]['count']++;
+                $figures[$name]['cases'] += $cases;
+                $figures[$name]['profit'] += $withProfit ? $profit : 0;
+            }
+
+            if (! $this->within($sale->sold_at, $periods['month'])) {
+                continue;
+            }
+            foreach ($lines as [$item, $product, $lineCases, $value]) {
+                $category = $item->product_id ? ($product?->category?->name ?? 'No category') : 'Services';
+                $categories[$category] = ($categories[$category] ?? 0) + $value;
+                if (! $product) {
+                    continue;
+                }
+                $top[$product->id] ??= ['name' => $product->name, 'cases' => 0.0, 'value' => 0];
+                $top[$product->id]['cases'] += $lineCases;
+                $top[$product->id]['value'] += $value;
+                if ((int) $item->unit_cost === 0) {
+                    $uncosted[$product->id] = $product->name;
+                }
+            }
+        }
+
+        $all = max(1, array_sum($categories));
+
+        return $figures + [
+            'transactions' => $this->visible($user)->where('status', 'completed')->count(),
+            'owing' => Credit::whereIn('sale_id', $this->visible($user)->select('id'))->where('status', '!=', 'cancelled')
+                ->whereRaw('amount_owed - amount_paid - amount_returned > 0')->count(),
+            'trend' => $trend,
+            'top' => collect($top)->sortByDesc('value')->take(5)
+                ->map(fn ($p) => $p + ['share' => $p['value'] * 100 / $all])->values(),
+            'categories' => $this->shares(collect($categories)),
+            'uncosted' => array_values($uncosted),
+        ];
+    }
+
+    /** Largest first, anything past the sixth folded into "Other", each with its percentage. */
+    private function shares(Collection $amounts): Collection
+    {
+        $amounts = $amounts->filter()->sortDesc();
+        if ($amounts->count() > 6) {
+            $other = $amounts->slice(5)->sum();
+            $amounts = $amounts->take(5)->put('Other', $other);
+        }
+        $total = max(1, $amounts->sum());
+
+        return $amounts->map(fn ($amount, $label) => ['label' => $label, 'amount' => $amount, 'share' => $amount * 100 / $total])->values();
+    }
+
+    /** What is owed right now, per debtor, longest overdue first. */
+    private function debt(User $user, Carbon $now): array
+    {
+        $credits = Credit::with('customer')->where('status', '!=', 'cancelled')
+            ->whereRaw('amount_owed - amount_paid - amount_returned > 0')
+            ->when(! $user->hasPermission('dashboard.view_all_team'), fn ($q) => $q->whereIn('sale_id', $this->visible($user)->select('id')))
+            ->get();
+
+        $today = Carbon::parse($now->toDateString());
+        $debtors = $credits->groupBy('customer_id')->map(function (Collection $rows) use ($today) {
+            $late = $rows->filter(fn (Credit $c) => $c->due_date->toDateString() < $today->toDateString());
+
+            return [
+                'name' => $rows->first()->customer?->name ?? 'Unknown',
+                'salesman' => (bool) $rows->first()->customer?->isSalesman(),
+                'amount' => $rows->sum(fn (Credit $c) => $c->outstanding()),
+                'overdue' => $late->sum(fn (Credit $c) => $c->outstanding()),
+                'days' => $late->isEmpty() ? 0 : (int) Carbon::parse($late->min('due_date')->toDateString())->diffInDays($today),
+            ];
+        })->sortBy([['days', 'desc'], ['amount', 'desc']])->values();
+
+        return [
+            'total' => (int) $debtors->sum('amount'),
+            'overdue' => (int) $debtors->sum('overdue'),
+            'count' => $debtors->count(),
+            'list' => $debtors->take(6),
+        ];
+    }
+
+    private function stock(User $user): array
+    {
+        $fallback = (int) $this->settings->get($user->business_id, 'low_stock_threshold');
+
+        $rows = Product::with('bulkPrices')->where('status', 'active')->get()->map(function (Product $product) use ($fallback) {
+            $stock = (float) $product->stock;
+            $level = (float) $product->min_stock_level > 0 ? (float) $product->min_stock_level : (float) $fallback;
+            $tier = $product->bulkPrices->sortByDesc('units_per_bulk')->first();
+
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'stock' => $this->inCases($stock, $product->unit, $tier?->bulk_unit, (int) $tier?->units_per_bulk),
+                'level' => $this->inCases($level, $product->unit, $tier?->bulk_unit, (int) $tier?->units_per_bulk),
+                'low' => $stock <= $level,
+                'state' => match (true) {
+                    $stock <= 0 => ['bad', 'Out of stock'],
+                    $stock <= $level / 2 => ['bad', 'Critical'],
+                    $stock <= $level => ['plan', 'Low'],
+                    default => ['ok', 'In stock'],
+                },
+                'ratio' => $stock / max(1, $level),
+            ];
+        })->sortBy([['ratio', 'asc'], ['name', 'asc']])->values();
+
+        return [
+            'products' => Product::count(),
+            'low' => $rows->where('low', true)->count(),
+            'first' => $rows->firstWhere('low', true),
+            'list' => $rows->take(8),
+        ];
+    }
+
+    /** 58 bottles in crates of 24 reads "2 Crate + 10 Bottle". */
+    private function inCases(float $quantity, string $unit, ?string $bulk, int $per): string
+    {
+        $number = fn (float $n) => rtrim(rtrim(number_format($n, 3, '.', ','), '0'), '.');
+
+        if (! $bulk || $per < 2 || $quantity < $per) {
+            return $number($quantity).' '.$unit;
+        }
+        $whole = floor($quantity / $per);
+        $rest = $quantity - $whole * $per;
+
+        return $number($whole).' '.$bulk.($rest > 0 ? ' + '.$number($rest).' '.$unit : '');
+    }
+}

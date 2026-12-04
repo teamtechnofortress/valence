@@ -3,15 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\DashboardStats;
 use Illuminate\Http\Request;
 
-/**
- * Phase 0 landing page: business summary + what the signed-in role can do.
- * Sales / stock stat cards belong to later phases (Section 22, Phase 4).
- */
+/** Dashboard — /dashboard (spec Section 6). The first screen after signing in. */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request)
+    public function __invoke(Request $request, DashboardStats $stats)
     {
         $user = $request->user();
         $business = $user->business;
@@ -22,7 +20,7 @@ class DashboardController extends Controller
             'store' => $user->store(),
             'memberCount' => User::count(),
             'profileIncomplete' => ! ($business->street && $business->city && $business->state),
-            'permissionCount' => $user->isOwner() ? 'All' : count($user->permissions()),
+            'stats' => $user->hasPermission('dashboard.view') ? $stats->for($user) : null,
         ]);
     }
 }

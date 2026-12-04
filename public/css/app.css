@@ -91,3 +91,22 @@ table.mini input,table.mini select{padding:6px 8px}
 .dropzone{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px dashed var(--line);border-radius:10px;padding:26px;cursor:pointer}
 .dropzone.over{border-color:var(--primary);background:#fff1ea}
 .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding-top:12px}
+
+/* Dashboard (Section 6). Charts are single-series, so one hue throughout. */
+.head-actions,.quick{display:flex;gap:10px;flex-wrap:wrap}
+.hero{border-top:4px solid var(--primary);margin-bottom:0}.headline{margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.hero-figure{font-size:32px;font-weight:700;line-height:1.2;margin:8px 0;overflow-wrap:anywhere}
+.tile{margin-bottom:0}.content>.g4{margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.content>.charts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.table-scroll .right{white-space:nowrap}
+.grid>.card{min-width:0}.table-scroll{overflow-x:auto}
+.trend{display:flex;align-items:flex-end;gap:2px;height:160px;border-bottom:1px solid var(--line);margin-top:34px}
+.trend .col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.trend .col i{display:block;width:100%;max-width:24px;background:var(--primary);border-radius:4px 4px 0 0}
+.trend .col:hover,.trend .col:focus-visible{background:var(--bg);outline:none}
+.trend .col:hover::after,.trend .col:focus::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--dark);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none;z-index:3}
+.trend .col.start::after{left:0;transform:none}.trend .col.end::after{left:auto;right:0;transform:none}
+.trend-axis{display:flex;justify-content:space-between;margin:4px 0 8px}
+.bar-row{margin-bottom:12px}.bar-label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:4px}
+.bar{height:8px;background:#eceef4;border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--primary);border-radius:0 4px 4px 0}
+@media(max-width:900px){.page-head{flex-wrap:wrap}}
+@media(max-width:640px){.topbar{padding:10px 14px;gap:8px}.search-btn{min-width:0}.search-btn .keys,.top-store{display:none}}
