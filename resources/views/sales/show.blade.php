@@ -4,10 +4,13 @@
 @php $qty = fn ($q) => rtrim(rtrim((string) $q, '0'), '.'); @endphp
 <div class="page-head">
   <h1>{{ $sale->number }}
-    @if($sale->isRefunded())<span class="badge bad">Refunded</span>@else<span class="badge ok">Completed</span>@endif</h1>
+    <span class="badge {{ $sale->statusBadge()[0] }}">{{ $sale->statusBadge()[1] }}</span></h1>
   <div style="display:flex;gap:8px">
     <a class="btn" href="{{ route('sales.index') }}">Back to Sales History</a>
     <a class="btn" href="{{ route('sales.receipt', $sale) }}">Receipt</a>
+    @if($sale->status === 'completed' && $sale->source !== 'import')
+      @can('returns.create')<a class="btn" href="{{ route('sales.returns.create', ['sale' => $sale->id]) }}">Return / Cancel items</a>@endcan
+    @endif
   </div>
 </div>
 
@@ -22,10 +25,26 @@
 </div>
 @endif
 
+@if($sale->returns->isNotEmpty())
+<div class="card" id="sale-returns">
+  <h2>Returns</h2>
+  <table class="mini">
+    @foreach($sale->returns as $return)
+      <tr>
+        <td>@can('returns.view')<a href="{{ route('sales.returns.show', $return) }}">{{ $return->number }}</a>@else{{ $return->number }}@endcan</td>
+        <td>{{ fmt_datetime($return->returned_at) }} by {{ $return->user->name }}</td>
+        <td>{{ \App\Models\SaleReturn::STATUSES[$return->status] }}</td>
+        <td>{{ $return->settlement() }}</td>
+      </tr>
+    @endforeach
+  </table>
+</div>
+@endif
+
 <div class="card">
   <div class="grid g3">
     <div><div class="stat-label">Date</div>{{ fmt_datetime($sale->sold_at) }}{{ $sale->is_backdated && $sale->source !== 'import' ? ' (back-dated)' : '' }}</div>
-    <div><div class="stat-label">Customer</div>{{ $sale->customer?->name ?? 'Walk-in Customer' }}{{ $sale->customer?->phone ? ' · '.$sale->customer->phone : '' }}</div>
+    <div><div class="stat-label">{{ $sale->customer?->isSalesman() ? 'Salesman' : 'Customer' }}</div>{{ $sale->customer?->name ?? 'Walk-in Customer' }}{{ $sale->customer?->phone ? ' · '.$sale->customer->phone : '' }}</div>
     <div><div class="stat-label">{{ $sale->source === 'import' ? 'Imported by' : 'Sold by' }}</div>{{ $sale->user->name }}{{ $sale->store ? ' · '.$sale->store->name : '' }}</div>
   </div>
   @if($sale->note)<p class="muted">{{ $sale->note }}</p>@endif
@@ -50,10 +69,14 @@
     @if($sale->discount)<tr><td>Discount</td><td class="right">-{{ money($sale->discount) }}</td></tr>@endif
     @if($sale->tax)<tr><td>{{ $sale->tax_name ?? 'Tax' }}{{ $sale->tax_mode === 'inclusive' ? ' (included)' : '' }}</td><td class="right">{{ money($sale->tax) }}</td></tr>@endif
     <tr><td><b>Total</b></td><td class="right"><b>{{ money($sale->total) }}</b></td></tr>
+    @if($sale->returned_total)
+      <tr><td>Less returns</td><td class="right">-{{ money($sale->returned_total) }}</td></tr>
+      <tr><td><b>Net total</b></td><td class="right"><b>{{ money($sale->netTotal()) }}</b></td></tr>
+    @endif
     @foreach($sale->payments as $payment)<tr><td>Paid — {{ $payment->method }}</td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
     @if($sale->credit)
       @if($sale->credit->status === 'cancelled')
-        <tr><td>Balance owed</td><td class="right">Cancelled by refund</td></tr>
+        <tr><td>Balance owed</td><td class="right">{{ $sale->isRefunded() ? 'Cancelled by refund' : 'Cancelled' }}</td></tr>
       @else
         <tr><td><b>Balance owed</b> <span class="muted small">due {{ fmt_date($sale->credit->due_date->toDateString().' 12:00') }}</span></td><td class="right"><b>{{ money($sale->credit->outstanding()) }}</b></td></tr>
       @endif
@@ -67,6 +90,7 @@
   <h2>Refund this sale</h2>
   <p>The whole sale is reversed: its items go back into stock
     @if($received > 0) and <b>{{ money($received) }}</b> is returned to the customer.
+      @if($sale->payments->where('method', \App\Services\Checkout::STORE_CREDIT)->isNotEmpty()) Anything paid with store credit goes back as store credit. @endif
     @else. Nothing was paid, so no money is returned. @endif
     @if($sale->credit?->outstanding() > 0) The balance of {{ money($sale->credit->outstanding()) }} owed is cancelled. @endif
   </p>

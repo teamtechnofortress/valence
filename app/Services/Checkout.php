@@ -30,6 +30,9 @@ class Checkout
 
     public const CREDIT = 'Credit Sale';
 
+    /** Money we already hold for the buyer, left over from a return. Not a tender: no cash moves. */
+    public const STORE_CREDIT = 'Store Credit';
+
     public function __construct(private Settings $settings, private AuthorizationCodes $codes) {}
 
     /** Tenders a cashier can take money with (Split and Credit are modes, not tenders). */
@@ -41,10 +44,10 @@ class Checkout
     /** Everything offered in the payment selector. */
     public function methods(int $businessId): array
     {
-        return array_values(array_unique(array_merge(
+        return array_values(array_diff(array_unique(array_merge(
             $this->settings->get($businessId, 'enabled_payment_methods') ?? [],
             $this->settings->get($businessId, 'custom_payment_methods') ?? [],
-        )));
+        )), [self::STORE_CREDIT])); // a custom method may not pose as store credit
     }
 
     public function taxFor(int $businessId): array
@@ -87,7 +90,16 @@ class Checkout
             $this->fail('customer_id', 'That customer was not found.');
         }
 
-        $pay = $this->payments($bid, $input, $total);
+        $applied = 0;
+        if (! empty($input['use_store_credit'])) {
+            if (! $customer) {
+                $this->fail('customer_id', 'Store credit belongs to a customer or salesman. Choose one.');
+            }
+            $applied = min($customer->store_credit, $total);
+        }
+
+        // Only what store credit does not cover has to be paid or owed.
+        $pay = $this->payments($bid, $input, $total - $applied);
 
         $dueDate = null;
         if ($pay['owed'] > 0) {
@@ -95,7 +107,11 @@ class Checkout
         }
 
         try {
-            return DB::transaction(function () use ($user, $bid, $input, $soldAt, $lines, $subtotal, $discount, $sum, $total, $tax, $customer, $pay, $dueDate) {
+            return DB::transaction(function () use ($user, $bid, $input, $soldAt, $lines, $subtotal, $discount, $sum, $total, $tax, $customer, $pay, $dueDate, $applied) {
+                // Taken in the database, so two tills cannot spend the same credit.
+                if ($applied > 0 && ! Customer::whereKey($customer->id)->where('store_credit', '>=', $applied)->decrement('store_credit', $applied)) {
+                    $this->fail('customer_id', "{$customer->name}'s store credit has changed. Reload the till.");
+                }
                 $storeId = $user->store()?->id;
 
                 $sale = Sale::create([
@@ -125,7 +141,8 @@ class Checkout
                     $sale->items()->create(array_diff_key($line, ['product' => 1, 'variant' => 1]));
                 }
 
-                foreach ($pay['payments'] as $payment) {
+                $paid = $applied > 0 ? [['method' => self::STORE_CREDIT, 'amount' => $applied], ...$pay['payments']] : $pay['payments'];
+                foreach ($paid as $payment) {
                     $sale->payments()->create($payment + ['user_id' => $user->id]);
                 }
 
@@ -363,7 +380,7 @@ class Checkout
     private function creditTerms(User $user, ?Customer $customer, array $input, array $soldAt): string
     {
         if (! $customer) {
-            $this->fail('customer_id', 'A credit sale needs a registered customer, not Walk-in Customer.');
+            $this->fail('customer_id', 'A credit sale needs a registered customer or a salesman, not Walk-in Customer.');
         }
         if ($customer->status === 'blocked') {
             $this->fail('customer_id', "{$customer->name} is blocked and cannot buy on credit.");

@@ -37,6 +37,10 @@
 
   <section class="pos-cart" aria-label="Cart">
     <div class="pos-row">
+      <label for="buyer-type" class="pos-label">Sell to</label>
+      <select id="buyer-type"><option value="customer">Customer</option><option value="salesman">Salesman</option></select>
+    </div>
+    <div class="pos-row">
       <select id="customer" aria-label="Customer"></select>
       <button type="button" class="btn sm" id="customer-new" hidden>+ New</button>
     </div>
@@ -71,6 +75,7 @@
     <div id="split" hidden><div id="split-rows"></div><button type="button" class="btn sm" id="split-add">+ Add method</button></div>
     <div class="pos-row between"><span id="balance-label">Change</span><b id="balance"></b></div>
 
+    <label class="inline" id="store-credit-wrap" hidden><input type="checkbox" id="store-credit"> <span id="store-credit-label"></span></label>
     <label class="inline" id="owing-wrap"><input type="checkbox" id="owing"> Mark as owing / Credit Sale</label>
     <div class="pos-row" id="due-row" hidden><label class="pos-label" for="due">Due date</label><input type="date" id="due"></div>
     <div class="pos-row" id="code-row" hidden><button type="button" class="btn sm" id="code-send">Email me a code</button><input type="text" id="code" maxlength="6" placeholder="6-digit code"></div>

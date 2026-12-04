@@ -10,5 +10,14 @@ class Customer extends Model
 {
     use BelongsToBusiness, SoftDeletes;
 
+    public const SALESMAN = 'salesman';
+
     protected $guarded = [];
+
+    protected $casts = ['store_credit' => 'integer'];
+
+    public function isSalesman(): bool
+    {
+        return $this->type === self::SALESMAN;
+    }
 }

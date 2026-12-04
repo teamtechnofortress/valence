@@ -12,7 +12,7 @@ class SaleItem extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['quantity' => 'decimal:3', 'base_units' => 'decimal:3'];
+    protected $casts = ['quantity' => 'decimal:3', 'base_units' => 'decimal:3', 'returned_quantity' => 'decimal:3', 'swapped_quantity' => 'decimal:3'];
 
     public function product(): BelongsTo
     {

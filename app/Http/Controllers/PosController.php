@@ -61,7 +61,7 @@ class PosController extends Controller
                 'products' => $products,
                 'services' => $services,
                 'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
-                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status']),
+                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status', 'type', 'store_credit']),
                 'methods' => $this->checkout->methods($bid),
                 'tenders' => $this->checkout->tenders($bid),
                 'tax' => $this->checkout->taxFor($bid),
@@ -109,6 +109,7 @@ class PosController extends Controller
             'payments.*.method' => ['nullable', 'string', 'max:60'],
             'payments.*.amount' => ['nullable'],
             'on_credit' => ['nullable', 'boolean'],
+            'use_store_credit' => ['nullable', 'boolean'],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'sale_date' => ['nullable', 'date_format:Y-m-d'],
             'auth_code' => ['nullable', 'string', 'max:10'],
@@ -125,10 +126,19 @@ class PosController extends Controller
 
     public function storeCustomer(Request $request)
     {
-        $v = $request->validate(['name' => ['required', 'string', 'max:150'], 'phone' => ['nullable', new NigerianPhone]]);
-        $customer = Customer::create(['name' => $v['name'], 'phone' => NigerianPhone::normalize($v['phone'] ?? null), 'status' => 'active']);
+        $v = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', new NigerianPhone],
+            'type' => ['nullable', 'in:customer,salesman'],
+        ]);
+        $customer = Customer::create([
+            'name' => $v['name'],
+            'phone' => NigerianPhone::normalize($v['phone'] ?? null),
+            'status' => 'active',
+            'type' => $v['type'] ?? 'customer',
+        ]);
 
-        return response()->json($customer->only('id', 'name', 'phone', 'status'), 201);
+        return response()->json($customer->only('id', 'name', 'phone', 'status', 'type') + ['store_credit' => 0], 201);
     }
 
     public function sendCode(Request $request, AuthorizationCodes $codes)
@@ -148,7 +158,7 @@ class PosController extends Controller
             'receipt_margin', 'receipt_text_size', 'receipt_show_customer', 'receipt_auto_print', 'show_tax_on_receipt'];
 
         return view('pos.receipt', [
-            'sale' => $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund']),
+            'sale' => $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund', 'returns']),
             'business' => $user->business,
             'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $this->settings->get($user->business_id, $k)])->all(),
             'isNew' => $request->boolean('new'),

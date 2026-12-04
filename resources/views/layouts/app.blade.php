@@ -22,12 +22,17 @@
     <div class="brand">{{ config('wholesale.brand') }}</div>
     <div class="store-switch"><label>STORE</label><b style="color:#fff">{{ $store?->name }}</b></div>
     <nav class="nav" aria-label="Main">
+      @php
+        // Only the longest matching entry is lit, so /sales/returns does not also light up /sales.
+        $current = collect(config('navigation'))->flatMap(fn($s) => $s['items'])->map(fn($i) => ltrim($i['uri'], '/'))
+          ->filter(fn($uri) => request()->is($uri.'*'))->sortByDesc(fn($uri) => strlen($uri))->first();
+      @endphp
       @foreach(config('navigation') as $section)
         @php $visible = collect($section['items'])->filter(fn($i) => !$i['permission'] || $me->hasPermission($i['permission'])); @endphp
         @if($visible->isNotEmpty())
           @if($section['section'])<div class="nav-section">{{ $section['section'] }}</div>@endif
           @foreach($visible as $item)
-            <a href="{{ route($item['route']) }}" class="{{ request()->is(ltrim($item['uri'],'/').'*') ? 'active' : '' }}">
+            <a href="{{ route($item['route']) }}" class="{{ ltrim($item['uri'], '/') === $current ? 'active' : '' }}">
               <span class="ico">{{ $item['icon'] }}</span>{{ $item['label'] }}@if($item['phase'])<span class="soon">soon</span>@endif
             </a>
           @endforeach
@@ -40,9 +45,9 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn" data-toggle-sidebar aria-label="Toggle sidebar">☰</button>
-      <button class="search-btn" data-open-palette type="button">🔍 <span>Search or jump to…</span> <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
+      <button class="search-btn" data-open-palette type="button">🔍 <span>Search or jump to…</span> <span class="keys"><kbd>Ctrl</kbd>+<kbd>K</kbd></span></button>
       <span class="spacer"></span>
-      <span class="muted">{{ $store?->name }}</span>
+      <span class="muted top-store">{{ $store?->name }}</span>
       <div class="dropdown"><button class="icon-btn" type="button" aria-label="Notifications">🔔</button><div class="dropdown-menu muted small">No notifications.</div></div>
       <div class="dropdown"><button class="icon-btn" type="button">{{ strtoupper(substr($me->name,0,1)) }} ▾</button>
         <div class="dropdown-menu"><b>{{ $me->name }}</b><div class="muted small">{{ $me->role->name }}</div><hr>

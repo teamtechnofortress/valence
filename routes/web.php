@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\ServiceController;
@@ -121,6 +122,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/sales/import', [SalesController::class, 'import'])->middleware('permission:sales.edit')->name('sales.import');
         Route::get('/sales/{sale}', [SalesController::class, 'show'])->middleware('permission:sales.view')->whereNumber('sale')->name('sales.show');
         Route::post('/sales/{sale}/refund', [SalesController::class, 'refund'])->middleware('permission:sales.refund')->whereNumber('sale')->name('sales.refund');
+
+        // Returns & Cancellations (Section 8)
+        Route::get('/sales/returns', [ReturnController::class, 'index'])->middleware('permission:returns.view')->name('sales.returns');
+        Route::get('/sales/returns/create', [ReturnController::class, 'create'])->middleware('permission:returns.create')->name('sales.returns.create');
+        Route::post('/sales/returns', [ReturnController::class, 'store'])->middleware('permission:returns.create')->name('sales.returns.store');
+        Route::get('/sales/returns/{saleReturn}', [ReturnController::class, 'show'])->middleware('permission:returns.view')->whereNumber('saleReturn')->name('sales.returns.show');
 
         // Modules from later phases: gated placeholders so the sidebar is complete (Section 5).
         foreach (config('navigation') as $section) {

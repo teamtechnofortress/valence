@@ -237,7 +237,7 @@ class SalesImport
                 $number = Quantity::normalize($amount);
                 $kobo = $number === null ? 0 : Money::parse($number);
             }
-            if ($method === '' || mb_strlen($method) > 60 || in_array($method, [Checkout::SPLIT, Checkout::CREDIT], true) || $kobo <= 0) {
+            if ($method === '' || mb_strlen($method) > 60 || in_array($method, [Checkout::SPLIT, Checkout::CREDIT, Checkout::STORE_CREDIT], true) || $kobo <= 0) {
                 $this->problem($row, "Payments “{$cell}” should look like Cash, or Card:300|Cash:70.");
 
                 return [];

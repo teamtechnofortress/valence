@@ -157,10 +157,14 @@ class SalesHistoryTest extends TestCase
         $this->assertSame(239.0, $this->stock());
         $this->assertDatabaseCount('refunds', 0);
 
+        // Money has been paid, so the permission is not enough: only the owner hands it back.
         $manager = $this->addMember($this->owner, 'Manager');
-        $this->signedIn($manager)->get("/sales/{$sale->id}")->assertSee('Process Refund');
-        $this->refund($manager, $sale)->assertSessionHasNoErrors();
-        $this->assertSame($manager->id, Refund::firstOrFail()->user_id);
+        $this->signedIn($manager)->get("/sales/{$sale->id}")->assertDontSee('Process Refund');
+        $this->refund($manager, $sale)->assertForbidden();
+        $this->assertDatabaseCount('refunds', 0);
+
+        $this->refund($this->owner, $sale)->assertSessionHasNoErrors();
+        $this->assertSame($this->owner->id, Refund::firstOrFail()->user_id);
     }
 
     public function test_an_incomplete_refund_request_changes_nothing(): void

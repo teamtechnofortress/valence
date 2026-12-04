@@ -28,6 +28,30 @@ class Sale extends Model
         return $this->status === 'refunded';
     }
 
+    /** What the sale is worth once anything that came back is taken off. */
+    public function netTotal(): int
+    {
+        return (int) $this->total - (int) $this->returned_total;
+    }
+
+    /** @return array{0: string, 1: string} badge class and wording */
+    public function statusBadge(): array
+    {
+        return match (true) {
+            $this->status === 'refunded' => ['bad', 'Refunded'],
+            $this->status === 'cancelled' => ['bad', 'Cancelled'],
+            $this->status === 'returned' => ['bad', 'Returned'],
+            $this->credit?->outstanding() > 0 => ['plan', 'Owing '.money($this->credit->outstanding())],
+            $this->returned_total > 0 => ['off', 'Part returned'],
+            default => ['ok', 'Completed'],
+        };
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
+    }
+
     /** Money actually received for this sale: at the till, plus anything paid off the credit since. */
     public function moneyReceived(): int
     {

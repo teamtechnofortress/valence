@@ -14,7 +14,7 @@ return [
     ['section' => 'SALES', 'items' => [
         ['label' => 'New Sale (POS)', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],
         ['label' => 'Sales History', 'route' => 'sales.index', 'uri' => '/sales', 'permission' => 'sales.view', 'icon' => '≡', 'phase' => null],
-        ['label' => 'Returns & Cancellations', 'route' => 'sales.returns', 'uri' => '/sales/returns', 'permission' => 'returns.view', 'icon' => '↩', 'phase' => 1],
+        ['label' => 'Returns & Cancellations', 'route' => 'sales.returns', 'uri' => '/sales/returns', 'permission' => 'returns.view', 'icon' => '↩', 'phase' => null],
         ['label' => 'Credit Sales & Debts', 'route' => 'credits.index', 'uri' => '/credits', 'permission' => 'credits.view', 'icon' => '₦', 'phase' => 2],
         ['label' => 'Invoices', 'route' => 'invoices.index', 'uri' => '/invoices', 'permission' => 'invoices.view', 'icon' => '▤', 'phase' => 2],
         ['label' => 'Cash Register', 'route' => 'registers.index', 'uri' => '/registers', 'permission' => 'registers.view', 'icon' => '▣', 'phase' => 1],

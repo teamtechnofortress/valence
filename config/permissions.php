@@ -121,8 +121,8 @@ return [
     | Seeded roles (spec Section 4). Owner is a locked system role: always has
     | every permission, present and future. The others are system roles (cannot
     | be deleted) whose permissions an Owner may edit.
-    | Cashier = 12, Store Keeper = 17, Staff = 8 permissions, matching the counts
-    | observed in the live account. Manager is "near-full" — everything except the
+    | Cashier = 12 and Staff = 8 permissions, matching the counts observed in the
+    | live account. Store Keeper = 19: the observed 17 plus the two returns permissions. Manager is "near-full" — everything except the
     | ownership actions listed in `except`.
     */
     'roles' => [
@@ -138,6 +138,7 @@ return [
                 'roles.create', 'roles.edit', 'roles.delete',
                 'team.delete',
                 'sales.delete',
+                'returns.create', // the manager sees returns; the store keeper records them
             ],
         ],
         'Cashier' => [
@@ -150,7 +151,7 @@ return [
             ],
         ],
         'Store Keeper' => [
-            'description' => 'Products, stock count and purchase-order receiving.',
+            'description' => 'Products, stock count, returns and purchase-order receiving.',
             'permissions' => [
                 'dashboard.view',
                 'products.view', 'products.create', 'products.edit',
@@ -160,6 +161,7 @@ return [
                 'purchase_orders.view', 'purchase_orders.receive',
                 'stock_adjustments.view', 'stock_adjustments.create',
                 'crates.view',
+                'returns.view', 'returns.create',
             ],
         ],
         'Staff' => [

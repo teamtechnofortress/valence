@@ -45,7 +45,7 @@ class PermissionEnforcementTest extends TestCase
         $this->assertTrue($this->role($this->owner, 'Owner')->is_owner);
         $this->assertSame(count(Permissions::all()), $this->role($this->owner, 'Owner')->permissionCount());
         $this->assertSame(12, $this->role($this->owner, 'Cashier')->permissionCount());
-        $this->assertSame(17, $this->role($this->owner, 'Store Keeper')->permissionCount());
+        $this->assertSame(19, $this->role($this->owner, 'Store Keeper')->permissionCount());
         $this->assertSame(8, $this->role($this->owner, 'Staff')->permissionCount());
         $manager = $this->role($this->owner, 'Manager');
         $this->assertGreaterThan(40, $manager->permissionCount());

@@ -43,7 +43,7 @@
   <div class="card" style="margin:0"><div class="stat-label">Transactions</div><div class="stat">{{ number_format($stats['count']) }}</div></div>
   <div class="card" style="margin:0"><div class="stat-label">Items Sold</div><div class="stat">{{ $qty($stats['items']) }}</div></div>
 </div>
-<p class="muted small" style="margin-top:-10px">Refunded sales are left out. Items Sold counts single units (a crate of 24 counts as 24) plus services.</p>
+<p class="muted small" style="margin-top:-10px">Refunded and cancelled sales and returned drinks are left out. Items Sold counts single units (a crate of 24 counts as 24) plus services.</p>
 @endif
 
 <form class="card filters" method="GET" action="{{ route('sales.index') }}">
@@ -94,12 +94,8 @@
           <td>{{ $sale->user->name }}</td>
           <td>{{ $sale->items_count }}</td>
           <td>{{ $sale->payments->pluck('method')->unique()->merge($sale->credit ? ['Credit Sale'] : [])->implode(', ') ?: '—' }}</td>
-          <td>{{ money($sale->total) }}</td>
-          <td>
-            @if($sale->isRefunded())<span class="badge bad">Refunded</span>
-            @elseif($sale->credit?->outstanding() > 0)<span class="badge plan">Owing {{ money($sale->credit->outstanding()) }}</span>
-            @else<span class="badge ok">Completed</span>@endif
-          </td>
+          <td>{{ money($sale->netTotal()) }}@if($sale->returned_total) <span class="muted small">of {{ money($sale->total) }}</span>@endif</td>
+          <td><span class="badge {{ $sale->statusBadge()[0] }}">{{ $sale->statusBadge()[1] }}</span></td>
         </tr>
       @empty
         <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">No sales {{ $filters ? 'match these filters' : 'yet' }}.</td></tr>
@@ -115,4 +111,35 @@
   </div>
   @endif
 </div>
+
+@if($returns)
+<div class="card" style="overflow-x:auto" id="returns-history">
+  <h2>Returns and cancellations</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Return</th><th>Sale</th><th>Customer</th><th>Value</th><th>Settled as</th><th>Reason</th><th>Recorded by</th></tr></thead>
+    <tbody>
+    @forelse($returns as $return)
+      <tr>
+        <td>{{ fmt_datetime($return->returned_at) }}</td>
+        <td>@can('returns.view')<a href="{{ route('sales.returns.show', $return) }}">{{ $return->number }}</a>@else{{ $return->number }}@endcan</td>
+        <td><a href="{{ route('sales.show', $return->sale) }}">{{ $return->sale->number }}</a></td>
+        <td>{{ $return->customer?->name ?? 'Walk-in Customer' }}</td>
+        <td><b>{{ money($return->value) }}</b></td>
+        <td>{{ $return->settlement() }}</td>
+        <td>{{ \App\Models\SaleReturn::REASONS[$return->reason] }}</td>
+        <td>{{ $return->user->name }}</td>
+      </tr>
+    @empty
+      <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">No returns {{ $filters ? 'match these filters' : 'yet' }}.</td></tr>
+    @endforelse
+    </tbody>
+  </table>
+  @if($returns->hasPages())
+  <div class="pager">
+    @if($returns->previousPageUrl())<a class="btn sm" href="{{ $returns->previousPageUrl() }}">Previous</a>@endif
+    @if($returns->nextPageUrl())<a class="btn sm" href="{{ $returns->nextPageUrl() }}">Next</a>@endif
+  </div>
+  @endif
+</div>
+@endif
 @endsection

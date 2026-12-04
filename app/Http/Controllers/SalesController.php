@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleReturn;
 use App\Services\Checkout;
 use App\Services\Refunds;
 use App\Services\SalesImport;
@@ -24,7 +25,7 @@ class SalesController extends Controller
 {
     private const CSV_COLUMNS = ['Sale Number', 'Date', 'Time', 'Customer', 'Staff', 'Item', 'SKU', 'Quantity',
         'Bulk Unit', 'Units Per', 'Unit Price', 'Line Total', 'Subtotal', 'Discount', 'Tax', 'Total', 'Payments',
-        'Amount Paid', 'Status', 'Refund Date', 'Refunded Amount', 'Refund Method', 'Refund Reason', 'Refunded By'];
+        'Amount Paid', 'Status', 'Refund Date', 'Refunded Amount', 'Refund Method', 'Refund Reason', 'Refunded By', 'Returned Value'];
 
     private const FILTERS = ['q', 'method', 'from', 'to', 'min', 'max'];
 
@@ -41,13 +42,14 @@ class SalesController extends Controller
 
         $stats = null;
         if ($tab === 'overview' && $request->user()->hasPermission('sales.view_overview')) {
-            // Refunded sales are not sales any more, so they count towards nothing here.
+            // Refunded, cancelled and returned sales are not sales any more; part returns come off the rest.
             $kept = (clone $query)->where('status', 'completed');
             $stats = [
-                'total' => (int) (clone $kept)->sum('total'),
+                'total' => (int) (clone $kept)->sum('total') - (int) (clone $kept)->sum('returned_total'),
                 'count' => (clone $kept)->count(),
                 'items' => (float) SaleItem::whereIn('sale_id', (clone $kept)->select('id'))
-                    ->selectRaw('COALESCE(SUM(CASE WHEN service_id IS NULL THEN base_units ELSE quantity END), 0) AS n')
+                    // 1.0 * keeps SQLite from doing whole-number division.
+                    ->selectRaw('COALESCE(SUM(CASE WHEN service_id IS NULL THEN base_units - 1.0 * base_units * returned_quantity / quantity ELSE quantity - returned_quantity END), 0) AS n')
                     ->value('n'),
             ];
         }
@@ -63,6 +65,7 @@ class SalesController extends Controller
             'filters' => $filters,
             'sales' => $sales,
             'stats' => $stats,
+            'returns' => $tab === 'refunded' ? $this->returns($request, $filters) : null,
             // Include methods already used, so switching one off in Settings does not hide its sales.
             'methods' => collect($this->checkout->tenders($bid))
                 ->merge(Payment::distinct()->pluck('method'))->unique()->values(),
@@ -72,13 +75,17 @@ class SalesController extends Controller
     public function show(Request $request, Sale $sale)
     {
         $this->authorizeView($request, $sale);
-        $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund.user']);
+        $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund.user', 'returns.user']);
+        $user = $request->user();
+        $received = $sale->moneyReceived();
 
         return view('sales.show', [
             'sale' => $sale,
             'tenders' => $this->checkout->tenders($request->user()->business_id),
-            'received' => $sale->moneyReceived(),
-            'canRefund' => $request->user()->hasPermission('sales.refund') && ! $sale->isRefunded() && $sale->source !== 'import',
+            'received' => $received,
+            // Money only goes back on the owner's say; a sale with returns is finished under Returns.
+            'canRefund' => $user->hasPermission('sales.refund') && $sale->status === 'completed' && $sale->source !== 'import'
+                && $sale->returns->where('status', '!=', 'swapped')->isEmpty() && ($received === 0 || $user->isOwner()),
         ]);
     }
 
@@ -137,6 +144,7 @@ class SalesController extends Controller
                     Csv::safe($refund?->method),
                     Csv::safe($refund?->reason),
                     Csv::safe($refund?->user->name),
+                    Money::toInput($sale->returned_total),
                 ];
             }
         }
@@ -250,6 +258,25 @@ class SalesController extends Controller
         }
 
         return $query;
+    }
+
+    /** Returns that took money off a sale; shown in Refunded History beside whole refunds. */
+    private function returns(Request $request, array $f)
+    {
+        $zone = $this->settings->get($request->user()->business_id, 'timezone');
+        $term = trim($f['q'] ?? '');
+
+        return SaleReturn::query()->with(['sale', 'customer', 'user'])
+            ->where('value', '>', 0)
+            ->whereHas('sale', fn ($q) => $q->visibleTo($request->user()))
+            ->when(isset($f['from']), fn ($q) => $q->where('returned_at', '>=', Carbon::parse($f['from'], $zone)->startOfDay()->utc()))
+            ->when(isset($f['to']), fn ($q) => $q->where('returned_at', '<=', Carbon::parse($f['to'], $zone)->endOfDay()->utc()))
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('number', 'like', "%{$term}%")
+                ->orWhereHas('sale', fn ($s) => $s->where('number', 'like', "%{$term}%"))
+                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$term}%"))))
+            ->orderByDesc('returned_at')->orderByDesc('id')
+            ->paginate(25, ['*'], 'rpage')->withQueryString();
     }
 
     private function ordered(Builder $query, string $tab): Builder

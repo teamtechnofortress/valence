@@ -42,11 +42,15 @@
   </div>
   <hr>
   @if($sale->isRefunded())<div class="c"><b>*** REFUNDED {{ fmt_date($sale->refund->refunded_at) }} — {{ money($sale->refund->amount) }} returned ***</b></div>@endif
+  @if($sale->status === 'cancelled')<div class="c"><b>*** CANCELLED ***</b></div>@endif
+  @foreach($sale->returns->where('value', '>', 0) as $return)
+    <div class="c"><b>{{ $return->number }}: {{ money($return->value) }} returned {{ fmt_date($return->returned_at) }}</b></div>
+  @endforeach
   <div>{{ $sale->number }}</div>
   <div>{{ fmt_datetime($sale->sold_at) }}</div>
   <div>Served by {{ $sale->user->name }}</div>
   @if($cfg['receipt_show_customer'])
-    <div>Customer: {{ $sale->customer?->name ?? 'Walk-in Customer' }}@if($sale->customer?->phone) · {{ $sale->customer->phone }}@endif</div>
+    <div>{{ $sale->customer?->isSalesman() ? 'Salesman' : 'Customer' }}: {{ $sale->customer?->name ?? 'Walk-in Customer' }}@if($sale->customer?->phone) · {{ $sale->customer->phone }}@endif</div>
   @endif
   <hr>
   <table>
@@ -68,7 +72,11 @@
       <tr><td>Tendered</td><td class="r">{{ money($sale->amount_tendered) }}</td></tr>
       <tr><td>Change</td><td class="r">{{ money($sale->change_given) }}</td></tr>
     @endif
-    @if($sale->credit && ! $sale->isRefunded())
+    @if($sale->returned_total)
+      <tr><td>Less returns</td><td class="r">-{{ money($sale->returned_total) }}</td></tr>
+      <tr class="total"><td>NET TOTAL</td><td class="r">{{ money($sale->netTotal()) }}</td></tr>
+    @endif
+    @if($sale->credit && ! $sale->isRefunded() && $sale->status !== 'cancelled')
       <tr class="total"><td>BALANCE OWED</td><td class="r">{{ money($sale->credit->outstanding()) }}</td></tr>
       <tr><td>Due</td><td class="r">{{ fmt_date($sale->credit->due_date->toDateString().' 12:00') }}</td></tr>
     @endif

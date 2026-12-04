@@ -195,12 +195,28 @@
     sel.addEventListener('change', renderTotals);
     $('split-rows').appendChild(row);
   }
+  function buyer() {
+    var id = $('customer').value;
+    return T.customers.find(function (c) { return String(c.id) === id; }) || null;
+  }
+  // Store credit the buyer holds that this sale would use up.
+  function creditUsed(total) {
+    var b = buyer();
+    return b && $('store-credit').checked ? Math.min(b.store_credit, total) : 0;
+  }
+  function syncStoreCredit() {
+    var b = buyer(), has = !!(b && b.store_credit > 0);
+    $('store-credit-wrap').hidden = !has;
+    if (!has) $('store-credit').checked = false;
+    $('store-credit-label').textContent = has ? 'Use store credit (' + money(b.store_credit) + ' available)' : '';
+  }
   function renderBalance(t) {
+    var due = t.total - creditUsed(t.total);
     var split = $('method').value === 'Split Payment';
     var raw = split ? null : $('paid').value.trim();
     var paid = split ? splitRows().reduce(function (s, r) { return s + kobo(r.amount); }, 0)
-      : raw === '' ? (isCredit() ? 0 : t.total) : kobo(raw);
-    var diff = paid - t.total;
+      : raw === '' ? (isCredit() ? 0 : due) : kobo(raw);
+    var diff = paid - due;
     $('balance-label').textContent = diff < 0 ? (isCredit() ? 'Will be owed' : 'Balance due') : 'Change';
     $('balance').textContent = money(Math.abs(diff));
   }
@@ -220,14 +236,20 @@
   // ---- customers ----
   function renderCustomers(selected) {
     var q = $('customer-search').value.trim().toLowerCase(), sel = $('customer');
+    var type = $('buyer-type').value;
     var keep = selected !== undefined ? String(selected) : sel.value;
     sel.innerHTML = '';
-    sel.appendChild(option('', 'Walk-in Customer'));
+    sel.appendChild(option('', type === 'salesman' ? 'Choose salesman…' : 'Walk-in Customer'));
     T.customers.forEach(function (c) {
+      if (c.type !== type) return;
       if (q && String(c.id) !== keep && (c.name + ' ' + (c.phone || '')).toLowerCase().indexOf(q) < 0) return;
       sel.appendChild(option(c.id, c.name + (c.phone ? ' · ' + c.phone : '') + (c.status === 'blocked' ? ' (blocked)' : '')));
     });
     sel.value = keep;
+    if (sel.selectedIndex < 0) sel.value = '';
+    sel.setAttribute('aria-label', type === 'salesman' ? 'Salesman' : 'Customer');
+    $('customer-search').placeholder = type === 'salesman' ? 'Search salesmen' : 'Search registered customers';
+    syncStoreCredit();
   }
 
   // ---- server ----
@@ -247,6 +269,7 @@
   }
   function complete() {
     if (busy || !cart.length) return;
+    if ($('buyer-type').value === 'salesman' && !$('customer').value) return showError('Choose the salesman, or change “Sell to” back to Customer.');
     var t = totals(), m = $('method').value;
     var body = {
       token: token,
@@ -256,6 +279,7 @@
       }),
       expected_total: t.total,
       customer_id: $('customer').value || null,
+      use_store_credit: $('store-credit').checked,
       discount_type: $('discount-type').value,
       discount_value: $('discount').value,
       method: m,
@@ -316,11 +340,14 @@
   $('owing').addEventListener('change', syncPayment);
   $('split-add').addEventListener('click', addSplitRow);
   $('backdate').addEventListener('change', function () { $('sale-date').hidden = !this.checked; });
-  $('customer-search').addEventListener('input', function () { renderCustomers(); });
+  $('customer-search').addEventListener('input', function () { renderCustomers(); renderTotals(); });
+  $('customer').addEventListener('change', function () { syncStoreCredit(); renderTotals(); });
+  $('store-credit').addEventListener('change', renderTotals);
+  $('buyer-type').addEventListener('change', function () { $('customer-search').value = ''; renderCustomers(''); renderTotals(); });
   $('customer-new').addEventListener('click', function () { $('customer-form').hidden = !$('customer-form').hidden; });
   $('customer-save').addEventListener('click', function () {
-    post(T.urls.customer, { name: $('customer-name').value, phone: $('customer-phone').value }).then(function (c) {
-      T.customers.push(c); $('customer-search').value = ''; renderCustomers(c.id);
+    post(T.urls.customer, { name: $('customer-name').value, phone: $('customer-phone').value, type: $('buyer-type').value }).then(function (c) {
+      T.customers.push(c); $('customer-search').value = ''; renderCustomers(c.id); renderTotals();
       $('customer-form').hidden = true; $('customer-name').value = $('customer-phone').value = ''; showError('');
     }).catch(function (e) { showError(e.message); });
   });
