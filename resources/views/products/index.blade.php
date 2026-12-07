@@ -2,7 +2,11 @@
 @section('title', 'Products')
 @section('content')
 <div class="page-head"><h1>Products</h1>
-  @can('products.create')<a class="btn primary" href="{{ route('products.create') }}">Add Product</a>@endcan</div>
+  <div class="head-actions">
+    @can('stock_adjustments.create')<a class="btn" href="{{ route('stock.reconcile') }}">Reconcile Stock</a>@endcan
+    @can('products.edit')<a class="btn" href="{{ route('damaged.create') }}">Damaged Stock</a>@endcan
+    @can('products.create')<a class="btn primary" href="{{ route('products.create') }}">Add Product</a>@endcan
+  </div></div>
 
 <form class="card filters" method="GET">
   <div style="flex:1;min-width:220px"><label>Search</label>
@@ -18,7 +22,7 @@
   @if(request()->hasAny(['q','status','category']))<a class="btn" href="{{ route('products.index') }}">Reset</a>@endif
 </form>
 
-<div class="card">
+<div class="card table-scroll">
   <table>
     <thead><tr><th></th><th>Product</th><th>SKU</th><th>Category</th><th>Stock</th><th>Cost</th><th>Selling Price</th><th></th></tr></thead>
     <tbody>

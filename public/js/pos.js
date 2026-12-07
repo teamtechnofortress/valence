@@ -91,7 +91,8 @@
       cart.push({ key: key, type: p.type, id: p.id, variant_id: variant ? variant.id : null, bulk_id: tier ? tier.id : null,
         name: p.name + (variant ? ' (' + variant.label + ')' : ''),
         detail: tier ? tier.unit + ' of ' + tier.per : (p.type === 'service' ? 'Service' : 'Single ' + p.unit),
-        list: list, price: list, priceText: null, qty: String(qty) });
+        list: list, price: list, priceText: null, qty: String(qty),
+        isCase: !!tier || T.caseUnits.indexOf(p.unit) > -1 });
     }
     showError('');
     renderCart();
@@ -172,11 +173,29 @@
     $('t-taxlabel').textContent = (T.tax.name || 'Tax') + ' ' + Number(T.tax.rate) + '%' + (T.tax.mode === 'inclusive' ? ' (included)' : '');
     $('t-tax').textContent = money(t.tax);
     $('t-total').textContent = money(t.total);
-    var over = t.sub && t.disc * 10000 > t.sub * Math.round(T.maxDiscount * 100);
-    $('discount-help').textContent = 'Your limit: ' + T.maxDiscount + '%' + (over ? ' — this discount will be refused' : '');
-    $('discount-help').className = over ? 'err' : 'help';
+    renderDiscountHelp(t);
     renderBalance(t);
     $('complete').disabled = !cart.length || !T.canComplete || busy;
+  }
+
+  // The highest discount for this cart and buyer. The server checks it again.
+  function discountLimit() {
+    if (!T.wholesale.length) return { percent: T.maxDiscount, text: 'Your limit: ' + T.maxDiscount + '%' };
+    var b = buyer();
+    if (b && b.price_group === 'retail') return { percent: 0, text: 'Retail customer: company price, no discount' };
+    var cases = cart.reduce(function (s, l) { return s + (l.isCase ? milli(l.qty) : 0); }, 0) / 1000;
+    var percent = T.wholesale.reduce(function (p, step) { return step.from <= cases ? step.percent : p; }, 0);
+    return { percent: percent, offer: percent > 0, text: cases + ' crates/packs: discount up to ' + percent + '%' };
+  }
+  function renderDiscountHelp(t) {
+    var limit = discountLimit(), box = $('discount-help');
+    var over = t.sub && t.disc * 10000 > t.sub * Math.round(limit.percent * 100);
+    box.textContent = limit.text + (over ? ' — this discount will be refused' : '');
+    box.className = over ? 'err' : 'help';
+    if (limit.offer) {
+      box.appendChild(el('button', { type: 'button', class: 'btn sm', style: 'margin-left:8px', text: 'Apply ' + limit.percent + '%',
+        onclick: function () { $('discount-type').value = 'percent'; $('discount').value = limit.percent; renderTotals(); } }));
+    }
   }
 
   // ---- payment ----

@@ -172,6 +172,7 @@ class PosCheckoutTest extends TestCase
 
     public function test_selling_below_cost_is_blocked_when_switched_off(): void
     {
+        $this->setting('price_override', true);
         $this->sell($this->owner, ['items' => [['type' => 'product', 'id' => $this->malt->id, 'qty' => '1', 'price' => '299']], 'expected_total' => 32143])
             ->assertStatus(422);
         $this->sell($this->owner, ['discount_type' => 'percent', 'discount_value' => '50', 'expected_total' => 21500])->assertStatus(422);

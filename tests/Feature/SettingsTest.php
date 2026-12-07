@@ -22,7 +22,7 @@ class SettingsTest extends TestCase
         $expect = [
             'currency' => 'NGN', 'timezone' => 'Africa/Lagos', 'date_format' => 'DD/MM/YYYY', 'time_format' => '24h',
             'low_stock_threshold' => 10, 'expiry_alert' => true, 'expiry_alert_days' => 30, 'barcode' => true, 'auto_sku' => true,
-            'track_expiry' => true, 'track_batches' => false, 'negative_stock' => false, 'sell_below_cost' => false,
+            'track_expiry' => true, 'track_batches' => true, 'negative_stock' => false, 'sell_below_cost' => false,
             'tax_mode' => 'exclusive', 'cash_register' => true,
             'credit_term_days' => 30, 'reminder_early_days' => 3, 'reminder_overdue_every_days' => 7,
             'stock_adjust_auto_approve_below' => 0, 'auth_enabled' => false,

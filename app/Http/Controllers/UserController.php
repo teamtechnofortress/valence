@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Driver;
 use App\Models\Role;
 use App\Models\User;
 use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
+use App\Services\MemberTransactions;
+use App\Services\Settings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -20,7 +24,29 @@ class UserController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
             ->orderBy('name')->get();
 
-        return view('users.index', ['users' => $users, 'roles' => Role::orderBy('id')->get()]);
+        return view('users.index', ['view' => $request->query('view') === 'grid' ? 'grid' : 'list', 'users' => $users, 'roles' => Role::orderBy('id')->get(), 'drivers' => Driver::orderByDesc('is_active')->orderBy('name')->get()]);
+    }
+
+    /** What this member has sold, collected and given back. Others' needs "View All Team Transactions". */
+    public function transactions(Request $request, User $user, MemberTransactions $transactions, Settings $settings)
+    {
+        abort_unless($request->user()->id === $user->id || $request->user()->hasPermission('dashboard.view_all_team'), 403,
+            'Seeing another member’s transactions needs “View All Team Transactions”.');
+
+        $today = Carbon::now($settings->get($user->business_id, 'timezone'))->toDateString();
+        $date = fn (string $key, string $fallback) => is_string($v = $request->query($key)) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false ? $v : $fallback;
+        $to = $date('to', $today);
+        $from = $date('from', Carbon::parse(min($to, $today))->startOfMonth()->toDateString());
+        $type = $request->query('type');
+        $filters = ['from' => $from, 'to' => $to, 'type' => is_string($type) && isset(MemberTransactions::TYPES[$type]) ? $type : null];
+
+        return view('users.transactions', [
+            'member' => $user->load('role'),
+            'filters' => $filters,
+            'types' => MemberTransactions::TYPES,
+            'totals' => $transactions->totals($user, $filters),
+            'transactions' => $transactions->list($user, $filters),
+        ]);
     }
 
     public function create(Request $request)
@@ -44,13 +70,17 @@ class UserController extends Controller
 
     public function edit(Request $request, User $user)
     {
+        $this->authorizeManaging($request, $user);
+
         return view('users.form', $this->formData($user, $request));
     }
 
     public function update(Request $request, User $user)
     {
+        $this->authorizeManaging($request, $user);
         $data = $this->validated($request, $user);
         $oldRole = $user->role->name;
+        $oldStatus = $user->status;
 
         if ($user->isOwner()) {                 // the owner's role and status are locked
             unset($data['attrs']['role_id'], $data['attrs']['status']);
@@ -61,8 +91,12 @@ class UserController extends Controller
         $user->update($data['attrs'] + ($request->filled('password') ? ['password' => $request->input('password')] : []));
         $user->load('role');
 
-        $note = $oldRole !== $user->role->name ? " (role {$oldRole} → {$user->role->name})" : '';
-        ActivityLogger::log('update', 'Team', "Updated team member {$user->name}{$note}");
+        $notes = array_filter([
+            $oldRole !== $user->role->name ? "role {$oldRole} → {$user->role->name}" : null,
+            $oldStatus !== $user->status ? "status {$oldStatus} → {$user->status}" : null,
+            $request->filled('password') ? 'password changed' : null,
+        ]);
+        ActivityLogger::log('update', 'Team', "Updated team member {$user->name}".($notes ? ' ('.implode(', ', $notes).')' : ''));
 
         return redirect()->route('users.index')->with('success', 'Team member updated.');
     }
@@ -75,10 +109,16 @@ class UserController extends Controller
         if ($user->id === $request->user()->id) {
             return back()->withErrors(['user' => 'You cannot delete yourself.']);
         }
+        $this->authorizeManaging($request, $user);
         $user->delete();
         ActivityLogger::log('delete', 'Team', "Deleted team member {$user->name}");
 
         return redirect()->route('users.index')->with('success', 'Team member removed.');
+    }
+
+    private function authorizeManaging(Request $request, User $member): void
+    {
+        abort_unless($request->user()->mayManage($member), 403, 'Only someone holding all of this member’s permissions may change their account.');
     }
 
     /** Roles the signed-in user may hand out: never Owner, and never more than they hold themselves. */
@@ -109,7 +149,7 @@ class UserController extends Controller
             'status' => ['required', 'in:active,inactive'],
             'password' => [$editing ? 'nullable' : 'required', Password::min(config('wholesale.min_password_length'))],
         ];
-        $v = $request->validate($rules);
+        $v = $request->validate($rules, ['email.unique' => 'This email is already used, possibly by a team member who was removed.']);
 
         $attrs = [
             'name' => $v['name'], 'email' => strtolower($v['email']),

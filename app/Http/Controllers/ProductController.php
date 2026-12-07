@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\CrateType;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\ActivityLogger;
@@ -81,6 +82,8 @@ class ProductController extends Controller
     public function update(Request $request, Product $product)
     {
         $v = $this->validateSingle($request, $product);
+        $before = $product->displayStock();
+        $prices = $this->prices($product);
         $product->update($this->attributesFrom($request, $v, $product));
 
         if ($product->has_variants) {
@@ -88,7 +91,10 @@ class ProductController extends Controller
         }
         $this->syncBulkPrices($request, $product);
 
-        ActivityLogger::log('update', 'Products', "Updated product {$product->name} ({$product->sku})");
+        $after = $product->refresh()->displayStock();
+        ActivityLogger::log('update', 'Products', "Updated product {$product->name} ({$product->sku})"
+            .($after !== $before ? ": stock {$before} → {$after}" : ''));
+        $this->logPriceChanges($product, $prices);
 
         return redirect()->route('products.index')->with('success', 'Product updated.');
     }
@@ -139,6 +145,42 @@ class ProductController extends Controller
         ActivityLogger::log('create', 'Products', "Bulk-added {$created} product(s)");
 
         return redirect()->route('products.index')->with('success', "{$created} product(s) added.");
+    }
+
+    /** @return array<string, int> every price the product carries, by what it is called */
+    private function prices(Product $product): array
+    {
+        $product->load(['variants', 'bulkPrices']);
+        $prices = [];
+        foreach ($product->has_variants ? $product->variants : [null] as $variant) {
+            $name = $variant ? $variant->label().' ' : '';
+            $prices[$name.'selling price'] = (int) ($variant ?? $product)->selling_price;
+            $prices[$name.'cost'] = (int) ($variant ?? $product)->cost;
+        }
+        foreach ($product->bulkPrices as $tier) {
+            $prices["{$tier->bulk_unit} of {$tier->units_per_bulk} price"] = (int) $tier->price;
+        }
+
+        return $prices;
+    }
+
+    private function logPriceChanges(Product $product, array $before): void
+    {
+        $after = $this->prices($product);
+        $changes = [];
+        foreach (array_keys($before + $after) as $what) {
+            [$old, $new] = [$before[$what] ?? null, $after[$what] ?? null];
+            if ($old !== $new) {
+                $changes[] = match (true) {
+                    $old === null => "{$what} added at ".Money::format($new),
+                    $new === null => "{$what} removed (was ".Money::format($old).')',
+                    default => "{$what} ".Money::format($old).' → '.Money::format($new),
+                };
+            }
+        }
+        if ($changes) {
+            ActivityLogger::log('price change', 'Products', "{$product->name} ({$product->sku}): ".implode('; ', $changes));
+        }
     }
 
     // ---- CSV import ---------------------------------------------------------
@@ -242,8 +284,10 @@ class ProductController extends Controller
     {
         return [
             'product' => $product,
+            'lockStock' => $product->exists && ! request()->user()->hasPermission('stock_adjustments.approve'),
             'categories' => Category::where('type', 'product')->orderBy('name')->get(),
             'brands' => Brand::orderBy('name')->get(),
+            'crateTypes' => CrateType::orderBy('name')->get(),
             'units' => config('wholesale.product_units'),
             'bulkUnits' => config('wholesale.bulk_units'),
         ];
@@ -284,6 +328,7 @@ class ProductController extends Controller
             'category_new' => ['nullable', 'string', 'max:150'],
             'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->where('business_id', $request->user()->business_id)],
             'brand_new' => ['nullable', 'string', 'max:150'],
+            'crate_type_id' => ['nullable', 'integer', Rule::exists('crate_types', 'id')->where('business_id', $request->user()->business_id)],
         ]);
     }
 
@@ -313,6 +358,7 @@ class ProductController extends Controller
             'store_id' => $editing?->store_id ?? $request->user()->store()?->id,
             'category_id' => $this->resolveCategory($request),
             'brand_id' => $this->resolveBrand($request),
+            'crate_type_id' => $v['crate_type_id'] ?? null,
             'name' => $v['name'],
             'sku' => ($v['sku'] ?? '') ?: ($editing->sku ?? Product::generateSku($v['name'])),
             'barcode' => $v['barcode'] ?? null,
@@ -329,7 +375,9 @@ class ProductController extends Controller
         if (! ($editing?->has_variants)) {
             $attrs['cost'] = Money::parse($request->input('cost'));
             $attrs['selling_price'] = Money::parse($request->input('selling_price'));
-            $attrs['stock'] = Quantity::normalize($request->input('stock')) ?? 0;
+            if (! $editing || $this->maySetStock($request)) {
+                $attrs['stock'] = Quantity::normalize($request->input('stock')) ?? 0;
+            }
         }
 
         return $attrs;
@@ -375,6 +423,12 @@ class ProductController extends Controller
         }
     }
 
+    /** Typing a new figure over the stock is an adjustment, so only those who approve adjustments may. */
+    private function maySetStock(Request $request): bool
+    {
+        return $request->user()->hasPermission('stock_adjustments.approve');
+    }
+
     private function syncVariants(Request $request, Product $product): void
     {
         foreach ($request->input('variants', []) as $id => $data) {
@@ -385,9 +439,8 @@ class ProductController extends Controller
             $variant->update([
                 'cost' => Money::parse($data['cost'] ?? null),
                 'selling_price' => Money::parse($data['selling_price'] ?? null),
-                'stock' => Quantity::normalize($data['stock'] ?? null) ?? 0,
                 'barcode' => trim((string) ($data['barcode'] ?? '')) ?: null,
-            ]);
+            ] + ($this->maySetStock($request) ? ['stock' => Quantity::normalize($data['stock'] ?? null) ?? 0] : []));
         }
         $this->rollupVariants($product);
     }

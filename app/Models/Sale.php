@@ -34,6 +34,12 @@ class Sale extends Model
         return (int) $this->total - (int) $this->returned_total;
     }
 
+    /** The part of a charge (VAT, discount) that stays with what the sale is still worth. */
+    public function keptShare(int|string|null $charge, int $net): int
+    {
+        return $this->total > 0 ? (int) round((int) $charge * $net / (int) $this->total) : 0;
+    }
+
     /** @return array{0: string, 1: string} badge class and wording */
     public function statusBadge(): array
     {
@@ -76,6 +82,16 @@ class Sale extends Model
     public function registerEntries(): HasMany
     {
         return $this->hasMany(RegisterEntry::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class);
+    }
+
+    public function delivery(): HasOne
+    {
+        return $this->hasOne(Delivery::class);
     }
 
     public function credit(): HasOne

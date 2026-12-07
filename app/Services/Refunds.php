@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class Refunds
 {
-    public function __construct(private Settings $settings, private Checkout $checkout) {}
+    public function __construct(private Settings $settings, private Checkout $checkout, private Crates $crates) {}
 
     public function process(User $user, Sale $sale, ?string $method, string $reason): Refund
     {
@@ -59,6 +59,8 @@ class Refunds
             }
 
             foreach ($sale->items as $item) {
+                $this->crates->drinksBack($user, $item, 0);
+
                 $units = (float) $item->base_units;
                 if (! $item->product_id || $units <= 0) {
                     continue; // services have no stock

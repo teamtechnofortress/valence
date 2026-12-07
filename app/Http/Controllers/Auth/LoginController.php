@@ -117,6 +117,7 @@ class LoginController extends Controller
     {
         if ($user = $request->user()) {
             ActivityLogger::log('sign-out', 'Auth', 'Signed out', $user);
+            $user->forceFill(['last_seen_at' => null])->saveQuietly(); // no longer "Online"
         }
         Auth::logout();
         $request->session()->invalidate();

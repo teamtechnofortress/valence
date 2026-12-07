@@ -48,8 +48,12 @@ class ServiceController extends Controller
 
     public function update(Request $request, Service $service)
     {
+        $old = (int) $service->price;
         $service->update($this->validated($request));
         ActivityLogger::log('update', 'Services', "Updated service {$service->name}");
+        if ($old !== (int) $service->price) {
+            ActivityLogger::log('price change', 'Services', "{$service->name}: price ".Money::format($old).' → '.Money::format($service->price));
+        }
 
         return redirect()->route('services.index')->with('success', 'Service updated.');
     }

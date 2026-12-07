@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CrateType;
+use App\Models\CustomerField;
+use App\Models\Driver;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\TaxRate;
 use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
 use App\Services\Settings;
+use App\Services\WholesaleDiscount;
 use App\Support\Money;
 use App\Support\TaxCalculator;
 use Illuminate\Http\Request;
@@ -34,9 +39,19 @@ class SettingsController extends Controller
         $extra = match ($group) {
             'business' => ['business' => $business, 'store' => $request->user()->store(), 'states' => config('wholesale.states'), 'types' => config('wholesale.business_types')],
             'tax' => $this->taxData(),
+            'crates' => [
+                'crateTypes' => CrateType::withCount(['entries', 'products'])->orderBy('name')->get(),
+                'untracked' => Product::whereNull('crate_type_id')->where('status', 'active')
+                    ->where(fn ($q) => $q->where('unit', 'Crate')
+                        ->orWhere(fn ($b) => $b->where('allow_bulk_sale', true)->whereHas('bulkPrices', fn ($t) => $t->where('bulk_unit', 'Crate'))))
+                    ->orderBy('name')->get(),
+            ],
+            'customer_fields' => ['fields' => CustomerField::orderBy('id')->get()],
+            'drivers' => ['drivers' => Driver::withCount('deliveries')->orderByDesc('is_active')->orderBy('name')->get()],
             'discount_limits' => [
                 'roles' => Role::orderBy('id')->get(),
                 'limits' => $this->settings->getRaw($business, 'discount_limits', []),
+                'wholesale' => app(WholesaleDiscount::class)->get($business->id),
             ],
             default => [],
         };
@@ -56,7 +71,7 @@ class SettingsController extends Controller
             return $this->updateBusiness($request, $business);
         }
         if ($group === 'discount_limits') {
-            return $this->updateDiscountLimits($request, $business);
+            return $request->has('wholesale_max') ? $this->updateWholesale($request, $business) : $this->updateDiscountLimits($request, $business);
         }
 
         $changed = [];
@@ -182,6 +197,30 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', 'Discount limits saved. They are enforced on the server at the till.');
+    }
+
+    private function updateWholesale(Request $request, $business)
+    {
+        $v = $request->validate([
+            'wholesale_max' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'tiers' => ['nullable', 'array', 'max:20'],
+            'tiers.*.from' => ['nullable', 'required_with:tiers.*.percent', 'numeric', 'min:0', 'max:1000000'],
+            'tiers.*.percent' => ['nullable', 'required_with:tiers.*.from', 'numeric', 'min:0', 'lte:wholesale_max', 'decimal:0,2'],
+        ], [
+            'tiers.*.percent.lte' => 'No step may be above the highest discount allowed.',
+            'tiers.*.from.required_with' => 'Each step needs both a quantity and a percentage.',
+            'tiers.*.percent.required_with' => 'Each step needs both a quantity and a percentage.',
+        ]);
+        $tiers = collect($v['tiers'] ?? [])->filter(fn ($t) => ($t['from'] ?? '') !== '' && ($t['percent'] ?? '') !== '')
+            ->map(fn ($t) => ['from' => (float) $t['from'], 'percent' => (float) $t['percent']])->sortBy('from')->values();
+        if ($tiers->pluck('from')->duplicates()->isNotEmpty()) {
+            return back()->withInput()->withErrors(['tiers' => 'Two steps start at the same quantity.']);
+        }
+        app(WholesaleDiscount::class)->save($business->id, (float) $v['wholesale_max'], $tiers->all());
+        ActivityLogger::log('update', 'Settings', 'Set wholesale discount limits: '.($tiers->isEmpty() ? 'none'
+            : $tiers->map(fn ($t) => "from {$t['from']} up to {$t['percent']}%")->implode(', ')));
+
+        return back()->with('success', 'Wholesale discount saved. The till follows it from now.');
     }
 
     /** Custom payment methods from this request (or the stored list when the form didn't send them). */

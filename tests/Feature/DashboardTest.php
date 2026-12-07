@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\BulkPrice;
+use App\Models\Credit;
 use App\Models\Customer;
+use App\Models\Expense;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -197,6 +200,38 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $this->stats()['stock']['low']);
     }
 
+    public function test_debt_is_compared_with_what_was_owed_a_month_ago(): void
+    {
+        $buyer = $this->buyer();
+        Carbon::setTestNow(Carbon::parse('2026-11-01 10:00', 'Africa/Lagos'));
+        $this->sell(2, ['customer_id' => $buyer->id, 'method' => 'Credit Sale', 'amount_paid' => '0']);
+        $credit = Credit::withoutGlobalScope('business')->latest('id')->firstOrFail();
+
+        // Paid off part today: last month's figure must not move.
+        Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'Africa/Lagos'));
+        $this->signedIn($this->owner)->post("/credits/{$credit->id}/payments", ['token' => 'p1', 'amount' => '9137.50', 'method' => 'Cash'])
+            ->assertSessionHasNoErrors();
+        $this->sell(1, ['customer_id' => $buyer->id, 'method' => 'Credit Sale', 'amount_paid' => '0']);
+
+        $debt = $this->stats()['debt'];
+        $this->assertSame(self::CRATE * 2, $debt['before']);
+        $this->assertSame(self::CRATE * 3 - 913750, $debt['total']);
+        $this->signedIn($this->owner)->get('/dashboard')->assertSee('▲ 0% vs last month', false);
+    }
+
+    public function test_the_charts_and_the_business_line_are_drawn(): void
+    {
+        app(Settings::class)->set($this->owner->business_id, 'dashboard_tagline', 'Coca-Cola MDP');
+        $this->sell(1);
+        $this->sell(1, ['customer_id' => $this->buyer()->id, 'method' => 'Credit Sale', 'amount_paid' => '0']);
+
+        $this->assertSame(self::CRATE, $this->stats()['sales']['onCredit']);
+        $this->signedIn($this->owner)->get('/dashboard')->assertOk()
+            ->assertSee('Coca-Cola MDP')->assertSee('<polyline', false)->assertSee('class="circle-chart"', false)
+            ->assertSee('Cash <b>50%</b>', false)->assertSee('Still on credit <b>50%</b>', false)
+            ->assertSee('Total debtors')->assertSee('Cash collected');
+    }
+
     public function test_each_role_sees_only_what_it_may(): void
     {
         $cashier = $this->addMember($this->owner, 'Cashier');
@@ -218,6 +253,25 @@ class DashboardTest extends TestCase
         $this->assertNull($this->stats($keeper)['money']);
         $this->signedIn($keeper)->get('/dashboard')->assertSee('Inventory')
             ->assertDontSee('Money received')->assertDontSee('₦');
+    }
+
+    public function test_expenses_show_today_this_month_and_all_time(): void
+    {
+        foreach (['2026-10-01' => 100000, '2026-11-15' => 200000, '2026-11-30' => 400000, '2026-12-01' => 300000, '2026-12-15' => 50000] as $date => $amount) {
+            Expense::create(['business_id' => $this->owner->business_id, 'user_id' => $this->owner->id, 'category' => Expense::CATEGORIES[0],
+                'amount' => $amount, 'expense_date' => $date, 'client_token' => (string) Str::uuid()]);
+        }
+        Expense::withoutGlobalScope('business')->where('amount', 100000)->firstOrFail()->delete();
+
+        $spent = $this->stats()['spent'];
+        $this->assertSame(50000, $spent['today']);
+        $this->assertSame(350000, $spent['month']);
+        $this->assertSame(200000, $spent['last'], 'the same days of last month');
+        $this->assertSame(950000, $spent['allTime'], 'a deleted expense does not count');
+        $this->signedIn($this->owner)->get('/dashboard')->assertSee('Total expenses')->assertSee('₦3,500.00');
+
+        $this->signedIn($this->addMember($this->owner, 'Cashier'))->get('/dashboard')->assertDontSee('Total expenses');
+        $this->assertSame(0, $this->stats($this->registerBusiness())['spent']['allTime']);
     }
 
     public function test_another_business_sees_none_of_it(): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ActivityLogger;
 use App\Support\BusinessContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -30,6 +31,11 @@ class ResolveTenant
             }
             // Single-store build: the business's one store is always the working store.
             $this->context->set($user->business_id, $user->store()?->id);
+
+            // "Keep me signed in" brought them back without the sign-in screen: still a sign-in.
+            if (Auth::viaRemember()) {
+                ActivityLogger::log('sign-in', 'Auth', 'Signed in (kept signed in on this device)', $user);
+            }
 
             if (! $user->last_seen_at || $user->last_seen_at->lt(now()->subMinute())) {
                 $user->forceFill(['last_seen_at' => now()])->saveQuietly(); // presence (Team list "Online")

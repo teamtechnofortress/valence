@@ -5,6 +5,7 @@ namespace Tests;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\BusinessProvisioner;
+use App\Services\Settings;
 use App\Support\BusinessContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -26,7 +27,7 @@ abstract class TestCase extends BaseTestCase
         static $n = 0;
         $n++;
 
-        return app(BusinessProvisioner::class)->register($over + [
+        $owner = app(BusinessProvisioner::class)->register($over + [
             'business_name' => "Test Drinks $n",
             'name' => "Owner $n",
             'email' => "owner$n@example.test",
@@ -34,6 +35,10 @@ abstract class TestCase extends BaseTestCase
             'phone' => '08031234567',
             'state' => 'Lagos',
         ]);
+        // Most tests are not about expiry and leave the dates out; the ones that are turn this back on.
+        app(Settings::class)->set($owner->business_id, 'require_expiry', false);
+
+        return $owner;
     }
 
     /** Add a team member holding a seeded (or named) role in the owner's business. */

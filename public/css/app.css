@@ -94,10 +94,8 @@ table.mini input,table.mini select{padding:6px 8px}
 
 /* Dashboard (Section 6). Charts are single-series, so one hue throughout. */
 .head-actions,.quick{display:flex;gap:10px;flex-wrap:wrap}
-.hero{border-top:4px solid var(--primary);margin-bottom:0}.headline{margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.hero-figure{font-size:32px;font-weight:700;line-height:1.2;margin:8px 0;overflow-wrap:anywhere}
-.tile{margin-bottom:0}.content>.g4{margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
-.content>.charts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.table-scroll .right{white-space:nowrap}
+.tile{margin-bottom:0}.content>.g4,.dash>.g4{margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.table-scroll .right{white-space:nowrap}
 .grid>.card{min-width:0}.table-scroll{overflow-x:auto}
 .trend{display:flex;align-items:flex-end;gap:2px;height:160px;border-bottom:1px solid var(--line);margin-top:34px}
 .trend .col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
@@ -105,8 +103,77 @@ table.mini input,table.mini select{padding:6px 8px}
 .trend .col:hover,.trend .col:focus-visible{background:var(--bg);outline:none}
 .trend .col:hover::after,.trend .col:focus::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--dark);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none;z-index:3}
 .trend .col.start::after{left:0;transform:none}.trend .col.end::after{left:auto;right:0;transform:none}
-.trend-axis{display:flex;justify-content:space-between;margin:4px 0 8px}
 .bar-row{margin-bottom:12px}.bar-label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:4px}
 .bar{height:8px;background:#eceef4;border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--primary);border-radius:0 4px 4px 0}
 @media(max-width:900px){.page-head{flex-wrap:wrap}}
 @media(max-width:640px){.topbar{padding:10px 14px;gap:8px}.search-btn{min-width:0}.search-btn .keys,.top-store{display:none}}
+
+/* Tabs that are links (Cash Register) */
+a.tab:hover{text-decoration:none;color:var(--text)}a.tab.active:hover{color:var(--primary)}
+.breakdown{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+@media(max-width:640px){.breakdown{grid-template-columns:1fr}}
+
+/* Credit cards wrap to fit whatever width there is */
+.content>.stat-cards{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:18px}.stat-cards>.card{margin-bottom:0}
+.credit-list th,.credit-list td{white-space:nowrap}.credit-list td .muted{white-space:normal}
+/* Invoice item lines: item, quantity, remove */
+.invoice-row{display:flex;gap:8px;margin-bottom:8px}.invoice-row select{flex:1;min-width:0}.invoice-row input{width:90px}.invoice-row .btn{flex:none}
+
+/* Dashboard in the client's red, laid out after their mockup. Scoped, so other screens keep their colours. */
+.content:has(.dash){max-width:1440px}
+.dash{--primary:#c8102e;--primary-2:#a20d25}
+.dash .card{box-shadow:0 4px 14px rgba(20,26,38,.07);border-color:#eef0f4}
+.dash h2{font-size:19px;margin:0}.dash .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.dash-banner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(100deg,#8f0b1f,#c8102e);color:#fff;border-radius:12px;padding:18px 22px;margin-bottom:14px}
+.dash-banner h1{font-size:26px;line-height:1.2}.dash-tagline{font-weight:700;font-size:15px}
+.dash-who{text-align:right;line-height:1.3}.dash-who span{display:block;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-bottom:16px}
+.kpi{display:flex;gap:12px;align-items:flex-start;margin:0;min-width:0}.kpi>div{flex:1;min-width:0;container-type:inline-size}
+.kpi-icon{flex:none;width:40px;height:40px;border-radius:50%;background:#c8102e;color:#fff;display:flex;align-items:center;justify-content:center}.kpi-icon svg{width:22px;height:22px}
+.kpi-label{font-size:13px;color:var(--muted)}.kpi-figure{font-size:27px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+/* A big figure shrinks to its card instead of breaking onto a second line. */
+.kpi .kpi-figure{font-size:min(27px,11.5cqi)}
+.kpi-change{font-size:12.5px}.kpi-change.good{color:var(--ok)}.kpi-change.poor{color:var(--bad)}
+.day-head{margin:4px 0 10px!important}
+.day-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-bottom:20px}
+.day-grid>.card{margin:0;min-width:0;display:flex;flex-direction:column}.day-grid .kpi-figure{font-size:24px}
+.day-rows{list-style:none;margin:10px 0;padding:0;max-height:230px;overflow-y:auto;border-top:1px solid var(--line)}
+.day-rows li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.day-rows span{min-width:0;overflow-wrap:anywhere}.day-rows small{display:block;color:var(--muted);font-size:12px}.day-rows b{white-space:nowrap}
+.day-none{margin:10px 0}.day-card>a{margin-top:auto}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.strip>div{display:flex;flex-direction:column}.strip b{font-size:24px;line-height:1.3}
+.dash-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+.dash-row>*{min-width:0}.dash-row>.card,.stack>.card{margin:0}.stack{display:flex;flex-direction:column;gap:16px}
+table.tight th{font-size:11px;letter-spacing:0;text-transform:none;background:#f4f5f8}table.tight th,table.tight td{padding:8px 6px;font-size:13px}
+.pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;white-space:nowrap;color:#fff}
+.pill.ok{background:#18864b}.pill.bad{background:#c8102e}.pill.plan{background:#f2b705;color:#1d2433}
+.chart{display:grid;grid-template-columns:46px 1fr;grid-template-rows:200px 20px;column-gap:6px;margin:34px 0 8px}
+.y-axis,.x-axis,.plot{position:relative}.x-axis{grid-column:2}
+.y-axis span{position:absolute;right:0;transform:translateY(-50%);font-size:11px;color:var(--muted)}
+.x-axis span{position:absolute;top:4px;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot .gridline{stroke:#e9ebf1;stroke-width:1;vector-effect:non-scaling-stroke}
+.plot .series{fill:none;stroke:#c8102e;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.plot .trend{position:absolute;inset:0;height:100%;margin:0;border:0;gap:0}
+.plot .trend .col{display:block}
+.plot .trend .col i{position:absolute;left:50%;width:7px;height:7px;margin:0 0 -3.5px -3.5px;border-radius:50%;background:#c8102e;box-shadow:0 0 0 1.5px #fff}
+.plot .trend .col:hover,.plot .trend .col:focus-visible{background:rgba(200,16,46,.07)}
+.top-list{list-style:none;margin:0;padding:0}.top-list li{display:flex;gap:10px;align-items:center;margin-bottom:14px}.top-list li>div{flex:1;min-width:0}
+.top-list .rank{width:18px;font-weight:700}.top-list .thumb{flex:none;color:#c8102e}
+.circle-chart{display:block;width:min(210px,70%);margin:6px auto 14px}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:13px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.pay-foot{margin-top:14px;background:#f4f5f8;border-radius:8px;padding:10px 12px;font-size:13px}.pay-foot div{display:flex;justify-content:space-between;gap:10px}
+.low-alert{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.low-alert>div{flex:1;min-width:180px}
+.alert-dot{flex:none;width:30px;height:30px;border-radius:50%;background:#c8102e;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+@media(max-width:640px){.dash .inventory th:nth-child(3),.dash .inventory td:nth-child(3){display:none}}
+table.drivers input[type=text]{min-width:140px}
+.settings-layout>*{min-width:0}@media(max-width:800px){.settings-layout{grid-template-columns:minmax(0,1fr)}}
+.purchase-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:10px 0;border-bottom:1px solid var(--line)}.purchase-row label{margin:0 0 3px;font-size:12px;color:var(--muted)}.purchase-row .what{flex:1 1 220px;min-width:0}.purchase-row .num{width:100px}.purchase-row .num.wide{width:130px}.purchase-row .date{width:160px}.purchase-row .line{min-width:110px}.purchase-row output{display:block;padding:9px 0;font-weight:700}.purchase-row .btn{margin-bottom:4px}#add-row{margin-top:10px}.purchase-totals{max-width:360px;margin-left:auto}#paying[hidden],#part[hidden]{display:none}
+.scroll-tabs{overflow-x:auto}.scroll-tabs .tab{white-space:nowrap}#to-supplier[hidden],#warehouse-note[hidden]{display:none}
+.purchase-row.receive .what{flex-basis:150px}.purchase-row.receive .num{width:76px}.purchase-row.receive .num.wide{width:108px}.purchase-row.receive .date{width:150px}.purchase-row.receive .line{min-width:96px}
+@media(max-width:640px){.purchase-row.receive .what{flex-basis:100%}}
+.count-table input[type=text]{width:110px;min-width:90px}.count-table tfoot th{text-transform:none}[data-row][hidden]{display:none}
+.count-summary{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:640px){.count-table th,.count-table td{padding:8px 3px;letter-spacing:0}.count-table input[type=text]{width:70px;min-width:70px;padding:8px}.count-table th:nth-child(5),.count-table td:nth-child(5){display:none}}
+.money-in input[type=text]{width:120px;min-width:90px}

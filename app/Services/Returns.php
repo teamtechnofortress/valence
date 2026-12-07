@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 class Returns
 {
-    public function __construct(private Settings $settings, private Checkout $checkout) {}
+    public function __construct(private Settings $settings, private Checkout $checkout, private Damages $damages, private Crates $crates) {}
 
     /**
      * Work out what a return would do, without saving anything.
@@ -86,6 +86,16 @@ class Returns
     {
         abort_unless($user->hasPermission('returns.create'), 403, 'Your role does not have permission to record returns.');
 
+        return $this->write($user, $sale, $input);
+    }
+
+    /**
+     * The return itself, for a caller that has already decided who may do it (cancelling an invoice).
+     *
+     * @param  array{token: string, reason?: ?string, qty?: array, method?: ?string, note?: ?string}  $input
+     */
+    public function write(User $user, Sale $sale, array $input): SaleReturn
+    {
         // The same form submitted twice is the same return.
         if ($existing = SaleReturn::where('client_token', $input['token'])->first()) {
             return $existing;
@@ -232,6 +242,11 @@ class Returns
             'damaged' => $swap,
         ]);
 
+        // A damaged drink is swapped bottle for bottle; the customer keeps the crate.
+        if (! $swap) {
+            $this->crates->drinksBack($user, $item, $this->milli($item->quantity) - $this->milli($after), $return->id);
+        }
+
         $units = (float) $line['base'];
         if (! $item->product_id || $units <= 0) {
             return; // services have no stock
@@ -242,6 +257,10 @@ class Returns
         Product::withTrashed()->whereKey($item->product_id)->update($change);
         if ($item->product_variant_id) {
             ProductVariant::whereKey($item->product_variant_id)->update($change);
+        }
+
+        if ($swap) {
+            $this->damages->fromSwap($user, $return, $item, $units);
         }
 
         if ($swap && ! $this->settings->get($user->business_id, 'negative_stock')) {

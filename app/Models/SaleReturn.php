@@ -15,6 +15,9 @@ class SaleReturn extends Model
         'damaged' => 'Damaged',
         'wrong_item' => 'Wrong item',
         'customer_cancelled' => 'Customer cancelled',
+        'not_available' => 'Customer not available',
+        'no_money' => 'Customer had no money',
+        'out_of_stock' => 'Product not available',
         'other' => 'Other',
     ];
 

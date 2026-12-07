@@ -43,6 +43,14 @@ class Money
         return $negative ? -$minor : $minor;
     }
 
+    /** A typed amount in kobo; null (never a silent 0) when it is not a clean non-negative figure. */
+    public static function fromInput(mixed $input): ?int
+    {
+        $number = Quantity::normalize($input);
+
+        return $number !== null && preg_match('/^\d{1,12}(\.\d{1,2})?$/', $number) ? self::parse($number) : null;
+    }
+
     /** kobo -> "1234.50" for form inputs. */
     public static function toInput(int|string|null $minor): string
     {

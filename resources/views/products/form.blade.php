@@ -58,7 +58,9 @@
     <div><label for="selling_price">Selling Price (₦)</label><input type="text" id="selling_price" name="selling_price" value="{{ old('selling_price', $product->exists ? Money::toInput($product->selling_price) : '') }}" placeholder="0.00"></div>
   </div>
   <div class="grid-2">
-    <div><label for="stock">Quantity in Stock</label><input type="text" id="stock" name="stock" value="{{ old('stock', $product->exists ? $product->displayStock() : '') }}" placeholder="0"><div class="help">Fractional quantities are allowed.</div></div>
+    <div><label for="stock">Quantity in Stock</label>
+      @if($lockStock)<input type="text" id="stock" value="{{ $product->displayStock() }}" disabled><div class="help">Change stock through Stock Count; a manager approves it.</div>
+      @else<input type="text" id="stock" name="stock" value="{{ old('stock', $product->exists ? $product->displayStock() : '') }}" placeholder="0"><div class="help">Fractional quantities are allowed.</div>@endif</div>
     <div><label for="min_stock_level">Minimum Stock Level</label><input type="text" id="min_stock_level" name="min_stock_level" value="{{ old('min_stock_level', $product->exists ? rtrim(rtrim((string)$product->min_stock_level,'0'),'.') : '') }}" placeholder="0"></div>
   </div>
   @else
@@ -71,6 +73,13 @@
     </select></div>
     <div><label for="expiry_date">Expiry Date</label><input type="date" id="expiry_date" name="expiry_date" value="{{ old('expiry_date', optional($product->expiry_date)->toDateString()) }}"></div>
   </div>
+
+  <label for="crate_type_id">Returnable crate</label>
+  <select id="crate_type_id" name="crate_type_id">
+    <option value="">— Not returnable —</option>
+    @foreach($crateTypes as $t)<option value="{{ $t->id }}" @selected(old('crate_type_id',$product->crate_type_id)==$t->id)>{{ $t->name }}</option>@endforeach
+  </select>
+  <div class="help">If chosen, selling this drink by the crate adds the crates to what the customer owes. Crate types are set up in Settings → Crates &amp; Stock Count.</div>
 
   <label for="image_url">Image URL</label>
   <input type="text" id="image_url" name="image_url" value="{{ old('image_url',$product->image_url) }}" placeholder="https://…">
@@ -117,7 +126,7 @@
         <td><input type="text" name="variants[{{ $v->id }}][barcode]" value="{{ $v->barcode }}"></td>
         <td><input type="text" name="variants[{{ $v->id }}][cost]" value="{{ Money::toInput($v->cost) }}"></td>
         <td><input type="text" name="variants[{{ $v->id }}][selling_price]" value="{{ Money::toInput($v->selling_price) }}"></td>
-        <td><input type="text" name="variants[{{ $v->id }}][stock]" value="{{ rtrim(rtrim((string)$v->stock,'0'),'.') }}"></td>
+        <td><input type="text" name="variants[{{ $v->id }}][stock]" value="{{ rtrim(rtrim((string)$v->stock,'0'),'.') }}" @disabled($lockStock) aria-label="Stock of {{ $v->label() }}"></td>
       </tr>
       @endforeach
     </tbody>

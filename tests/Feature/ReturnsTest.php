@@ -420,7 +420,7 @@ class ReturnsTest extends TestCase
 
         (require database_path('migrations/2026_12_04_000100_give_store_keepers_returns.php'))->up();
 
-        $this->assertSame(19, $this->role($this->owner, 'Store Keeper')->permissionCount());
+        $this->assertSame(22, $this->role($this->owner, 'Store Keeper')->permissionCount());
         $this->assertNotContains('returns.create', $this->role($this->owner, 'Manager')->permissionKeys());
         $this->assertContains('returns.view', $this->role($this->owner, 'Manager')->permissionKeys());
     }

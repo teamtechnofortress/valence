@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{ config('wholesale.html_lang') }}">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>@yield('title')</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef0f4; font: 13px/1.5 system-ui, Arial, sans-serif; color: #111; }
+    .sheet { max-width: 794px; margin: 16px auto; background: #fff; padding: 32px; overflow-wrap: anywhere; }
+    .head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 22px; } h2 { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+    th { border-bottom: 2px solid #111; font-size: 11px; text-transform: uppercase; }
+    .right { text-align: right; white-space: nowrap; } .muted { color: #555; } .small { font-size: 11px; }
+    .stamp { margin-top: 16px; border: 2px solid #b00020; color: #b00020; padding: 6px; text-align: center; font-weight: 700; }
+    .sign { display: flex; gap: 40px; margin-top: 48px; } .sign div { flex: 1; border-top: 1px solid #111; padding-top: 4px; }
+    footer { margin-top: 24px; border-top: 1px solid #ddd; padding-top: 10px; white-space: pre-line; }
+    .tools { max-width: 794px; margin: 16px auto 0; display: flex; gap: 8px; justify-content: flex-end; }
+    .tools a, .tools button { font: inherit; padding: 8px 14px; border-radius: 7px; border: 1px solid #cfd4e0; background: #fff; color: #1d2433; text-decoration: none; cursor: pointer; }
+    .tools button { background: #ff4d00; border-color: #ff4d00; color: #fff; }
+    @media print { body { background: #fff; } .sheet { margin: 0; padding: 0; max-width: none; } .tools { display: none; } }
+  </style>
+</head>
+<body>
+<div class="tools"><a href="@yield('back')">Back</a><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
+<div class="sheet">
+  <div class="head">
+    <div>
+      <h1>{{ $business->name }}</h1>
+      @if($invoice->store?->name && $invoice->store->name !== $business->name)<div>{{ $invoice->store->name }}</div>@endif
+      @if($invoice->store?->address)<div>{{ $invoice->store->address }}</div>@endif
+      @if($invoice->store?->phone ?? $business->phone)<div>{{ $invoice->store?->phone ?? $business->phone }}</div>@endif
+      @if($business->email)<div>{{ $business->email }}</div>@endif
+      @yield('business-extra')
+    </div>
+    <div class="right">@yield('meta')</div>
+  </div>
+  @yield('body')
+</div>
+</body>
+</html>

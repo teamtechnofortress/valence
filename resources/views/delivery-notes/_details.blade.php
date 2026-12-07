@@ -1,0 +1,9 @@
+<tr><td class="muted">Number</td><td><b>{{ $note->number }}</b></td></tr>
+<tr><td class="muted">Date</td><td>{{ fmt_date($note->noted_on->toDateString().' 12:00') }}</td></tr>
+<tr><td class="muted">LPO Number</td><td>{{ $invoice->number }}</td></tr>
+<tr><td class="muted">Terms</td><td>{{ $note->terms ?: '—' }}</td></tr>
+<tr><td class="muted">Created By</td><td>{{ $note->user->name }}</td></tr>
+<tr><td class="muted">Delivery Address</td><td>{{ $note->delivery_address ?: 'Collected at the warehouse' }}</td></tr>
+@php $delivery = $invoice->sale->delivery; @endphp
+<tr><td class="muted">Assigned Driver</td><td>{{ $delivery?->driverName() ?? '—' }}</td></tr>
+<tr><td class="muted">Vehicle</td><td>{{ $delivery?->vehicleName() ?? '—' }}</td></tr>

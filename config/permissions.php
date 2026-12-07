@@ -122,7 +122,7 @@ return [
     | every permission, present and future. The others are system roles (cannot
     | be deleted) whose permissions an Owner may edit.
     | Cashier = 12 and Staff = 8 permissions, matching the counts observed in the
-    | live account. Store Keeper = 19: the observed 17 plus the two returns permissions. Manager is "near-full" — everything except the
+    | live account. Store Keeper = 22: the observed 17 plus returns, deliveries and crate returns (client's rules). Manager is "near-full" — everything except the
     | ownership actions listed in `except`.
     */
     'roles' => [
@@ -160,8 +160,9 @@ return [
                 'suppliers.view', 'purchases.view',
                 'purchase_orders.view', 'purchase_orders.receive',
                 'stock_adjustments.view', 'stock_adjustments.create',
-                'crates.view',
+                'crates.view', 'crates.manage',
                 'returns.view', 'returns.create',
+                'deliveries.view', 'deliveries.manage',
             ],
         ],
         'Staff' => [

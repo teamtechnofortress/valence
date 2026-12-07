@@ -5,6 +5,7 @@
 <div class="page-head">
   <h1>{{ $sale->number }}
     <span class="badge {{ $sale->statusBadge()[0] }}">{{ $sale->statusBadge()[1] }}</span></h1>
+  @if($sale->invoice)<span class="muted">Invoice @can('invoices.view')<a href="{{ route('invoices.show', $sale->invoice) }}">{{ $sale->invoice->number }}</a>@else{{ $sale->invoice->number }}@endcan</span>@endif
   <div style="display:flex;gap:8px">
     <a class="btn" href="{{ route('sales.index') }}">Back to Sales History</a>
     <a class="btn" href="{{ route('sales.receipt', $sale) }}">Receipt</a>
@@ -75,14 +76,18 @@
     @endif
     @foreach($sale->payments as $payment)<tr><td>Paid — {{ $payment->method }}</td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
     @if($sale->credit)
+      @foreach($sale->credit->payments as $payment)<tr><td>Paid later — {{ $payment->method }} <span class="muted small">{{ fmt_date($payment->paid_at) }}</span></td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
       @if($sale->credit->status === 'cancelled')
         <tr><td>Balance owed</td><td class="right">{{ $sale->isRefunded() ? 'Cancelled by refund' : 'Cancelled' }}</td></tr>
       @else
         <tr><td><b>Balance owed</b> <span class="muted small">due {{ fmt_date($sale->credit->due_date->toDateString().' 12:00') }}</span></td><td class="right"><b>{{ money($sale->credit->outstanding()) }}</b></td></tr>
+        @can('credits.view')<tr><td colspan="2" class="right"><a href="{{ route('credits.show', $sale->credit) }}">{{ $sale->credit->outstanding() > 0 ? 'Payments / record a payment →' : 'Payments →' }}</a></td></tr>@endcan
       @endif
     @endif
   </table>
 </div>
+
+@include('deliveries._sale')
 
 @if($canRefund)
 <form class="card" method="POST" action="{{ route('sales.refund', $sale) }}" id="refund-form">

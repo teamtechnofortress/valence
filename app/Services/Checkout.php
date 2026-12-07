@@ -33,7 +33,7 @@ class Checkout
     /** Money we already hold for the buyer, left over from a return. Not a tender: no cash moves. */
     public const STORE_CREDIT = 'Store Credit';
 
-    public function __construct(private Settings $settings, private AuthorizationCodes $codes) {}
+    public function __construct(private Settings $settings, private AuthorizationCodes $codes, private Crates $crates, private WholesaleDiscount $wholesale) {}
 
     /** Tenders a cashier can take money with (Split and Credit are modes, not tenders). */
     public function tenders(int $businessId): array
@@ -61,7 +61,21 @@ class Checkout
         ];
     }
 
-    public function complete(User $user, array $input): Sale
+    /** What these items would cost today, without selling anything (draft invoices). */
+    public function quote(User $user, array $items, mixed $percent = null, ?int $customerId = null): array
+    {
+        $lines = array_map(fn ($item) => $this->line($user, $item), array_values($items));
+        $subtotal = array_sum(array_column($lines, 'line_total'));
+        $discount = $this->discount($user, $subtotal, 'percent', $percent, $lines, $customerId ? Customer::find($customerId) : null);
+        $tax = $this->taxFor($user->business_id);
+        $sum = TaxCalculator::compute($subtotal - $discount, $tax['rate'], $tax['mode']);
+
+        return ['lines' => $lines, 'subtotal' => $subtotal, 'discount' => $discount, 'tax' => $sum['tax'], 'total' => $sum['total'],
+            'tax_name' => $tax['name'], 'tax_rate' => $tax['rate'], 'tax_mode' => $tax['mode']];
+    }
+
+    /** @param  \Closure(Sale): void|null  $then  runs in the same transaction, so it saves with the sale or not at all */
+    public function complete(User $user, array $input, ?\Closure $then = null): Sale
     {
         $bid = $user->business_id;
 
@@ -74,20 +88,19 @@ class Checkout
         $lines = array_map(fn ($item) => $this->line($user, $item), array_values($input['items']));
 
         $subtotal = array_sum(array_column($lines, 'line_total'));
-        $discount = $this->discount($user, $subtotal, $input['discount_type'] ?? 'amount', $input['discount_value'] ?? null);
+        $customer = empty($input['customer_id']) ? null : Customer::find($input['customer_id']);
+        if (! empty($input['customer_id']) && ! $customer) {
+            $this->fail('customer_id', 'That customer was not found.');
+        }
+        $discount = $this->discount($user, $subtotal, $input['discount_type'] ?? 'amount', $input['discount_value'] ?? null, $lines, $customer);
         $this->guardBelowCost($bid, $lines, $subtotal, $discount);
 
         $tax = $this->taxFor($bid);
         $sum = TaxCalculator::compute($subtotal - $discount, $tax['rate'], $tax['mode']);
         $total = $sum['total'];
 
-        if ((int) $input['expected_total'] !== $total) {
+        if (isset($input['expected_total']) && (int) $input['expected_total'] !== $total) {
             $this->fail('total', 'Prices or tax changed since this cart was built. The total is now '.Money::format($total).'. Reload the till and check the cart.');
-        }
-
-        $customer = empty($input['customer_id']) ? null : Customer::find($input['customer_id']);
-        if (! empty($input['customer_id']) && ! $customer) {
-            $this->fail('customer_id', 'That customer was not found.');
         }
 
         $applied = 0;
@@ -107,7 +120,7 @@ class Checkout
         }
 
         try {
-            return DB::transaction(function () use ($user, $bid, $input, $soldAt, $lines, $subtotal, $discount, $sum, $total, $tax, $customer, $pay, $dueDate, $applied) {
+            return DB::transaction(function () use ($user, $bid, $input, $soldAt, $lines, $subtotal, $discount, $sum, $total, $tax, $customer, $pay, $dueDate, $applied, $then) {
                 // Taken in the database, so two tills cannot spend the same credit.
                 if ($applied > 0 && ! Customer::whereKey($customer->id)->where('store_credit', '>=', $applied)->decrement('store_credit', $applied)) {
                     $this->fail('customer_id', "{$customer->name}'s store credit has changed. Reload the till.");
@@ -138,7 +151,8 @@ class Checkout
 
                 foreach ($lines as $line) {
                     $this->takeStock($bid, $line);
-                    $sale->items()->create(array_diff_key($line, ['product' => 1, 'variant' => 1]));
+                    $item = $sale->items()->create(array_diff_key($line, ['product' => 1, 'variant' => 1]));
+                    $this->crates->goOut($user, $sale, $item, $line['product']);
                 }
 
                 $paid = $applied > 0 ? [['method' => self::STORE_CREDIT, 'amount' => $applied], ...$pay['payments']] : $pay['payments'];
@@ -158,10 +172,14 @@ class Checkout
                         'customer_id' => $customer->id,
                         'amount_owed' => $pay['owed'],
                         'due_date' => $dueDate,
+                        'started_on' => $soldAt['at']->copy()->setTimezone($this->settings->get($bid, 'timezone'))->toDateString(),
                     ]);
                 }
 
                 $this->log($user, $sale, $lines);
+                if ($then) {
+                    $then($sale);
+                }
 
                 return $sale;
             });
@@ -267,8 +285,8 @@ class Checkout
         ];
     }
 
-    /** The role's maximum discount is checked here, whatever the browser sent. */
-    private function discount(User $user, int $subtotal, string $type, mixed $value): int
+    /** The wholesale limit (or, until one is set, the role's) is checked here, whatever the browser sent. */
+    private function discount(User $user, int $subtotal, string $type, mixed $value, array $lines, ?Customer $customer): int
     {
         if (trim((string) $value) === '') {
             return 0;
@@ -283,11 +301,17 @@ class Checkout
             return 0;
         }
 
-        $limit = $this->settings->maxDiscountFor($user->business_id, $user->role_id);
+        $cases = $this->wholesale->cases($lines);
+        $wholesale = $this->wholesale->limit($user->business_id, $customer, $cases);
+        $limit = $wholesale ?? $this->settings->maxDiscountFor($user->business_id, $user->role_id);
         if ($discount > $subtotal || $discount * 10_000 > $subtotal * (int) round($limit * 100)) {
             $shown = rtrim(rtrim(number_format($limit, 2, '.', ''), '0'), '.');
             ActivityLogger::log('discount blocked', 'Sales', 'Tried a discount of '.Money::format($discount).' on '.Money::format($subtotal)." (limit {$shown}%)", $user, 'failed');
-            $this->fail('discount_value', "Your role ({$user->role->name}) may give a discount of at most {$shown}%.");
+            $this->fail('discount_value', match (true) {
+                $wholesale === null => "Your role ({$user->role->name}) may give a discount of at most {$shown}%.",
+                $customer?->price_group === 'retail' => "{$customer->name} is a retail customer and pays the company price.",
+                default => 'This order of '.(float) $cases." crates or packs may have a discount of at most {$shown}%.",
+            });
         }
 
         return $discount;

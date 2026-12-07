@@ -52,6 +52,19 @@ class User extends Authenticatable
         return $this->isOwner() || in_array($permission, $this->permissions(), true);
     }
 
+    /**
+     * Whether this user may change or remove that member. Only the owner touches the owner, and
+     * nobody manages someone holding permissions they lack: resetting a password would hand them over.
+     */
+    public function mayManage(User $member): bool
+    {
+        return match (true) {
+            $this->isOwner(), $this->id === $member->id => true,
+            $member->isOwner() => false,
+            default => ! array_diff($member->role->permissionKeys(), $this->permissions()),
+        };
+    }
+
     /** The business's single store (this build has one store per business). */
     public function store(): ?Store
     {

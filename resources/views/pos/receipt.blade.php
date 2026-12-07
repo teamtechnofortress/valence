@@ -51,6 +51,11 @@
   <div>Served by {{ $sale->user->name }}</div>
   @if($cfg['receipt_show_customer'])
     <div>{{ $sale->customer?->isSalesman() ? 'Salesman' : 'Customer' }}: {{ $sale->customer?->name ?? 'Walk-in Customer' }}@if($sale->customer?->phone) · {{ $sale->customer->phone }}@endif</div>
+    @if($sale->customer)
+      @foreach($customerFields as $field)
+        @if(($sale->customer->custom[$field->id] ?? null) !== null)<div>{{ $field->label }}: {{ $field->display($sale->customer->custom[$field->id]) }}</div>@endif
+      @endforeach
+    @endif
   @endif
   <hr>
   <table>

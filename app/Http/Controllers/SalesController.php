@@ -75,7 +75,7 @@ class SalesController extends Controller
     public function show(Request $request, Sale $sale)
     {
         $this->authorizeView($request, $sale);
-        $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund.user', 'returns.user']);
+        $sale->load(['items', 'payments', 'credit.payments', 'invoice', 'delivery.driver', 'customer', 'user', 'store', 'refund.user', 'returns.user']);
         $user = $request->user();
         $received = $sale->moneyReceived();
 

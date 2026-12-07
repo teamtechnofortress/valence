@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\CustomerField;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Service;
 use App\Rules\NigerianPhone;
+use App\Services\ActivityLogger;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
 use App\Services\Settings;
+use App\Services\WholesaleDiscount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -61,11 +64,13 @@ class PosController extends Controller
                 'products' => $products,
                 'services' => $services,
                 'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
-                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status', 'type', 'store_credit']),
+                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status', 'type', 'price_group', 'store_credit']),
                 'methods' => $this->checkout->methods($bid),
                 'tenders' => $this->checkout->tenders($bid),
                 'tax' => $this->checkout->taxFor($bid),
                 'maxDiscount' => $this->settings->maxDiscountFor($bid, $user->role_id),
+                'wholesale' => app(WholesaleDiscount::class)->get($bid)['tiers'],
+                'caseUnits' => WholesaleDiscount::CASE_UNITS,
                 'canPrice' => $user->hasPermission('sales.alter_price') && $get('price_override'),
                 'canBackdate' => $user->hasPermission('sales.backdate') && $get('backdated_sales'),
                 'canComplete' => $user->hasPermission('sales.complete'),
@@ -138,6 +143,8 @@ class PosController extends Controller
             'type' => $v['type'] ?? 'customer',
         ]);
 
+        ActivityLogger::log('create', 'Customers', "Added {$customer->type} {$customer->name} at the till");
+
         return response()->json($customer->only('id', 'name', 'phone', 'status', 'type') + ['store_credit' => 0], 201);
     }
 
@@ -162,6 +169,7 @@ class PosController extends Controller
             'business' => $user->business,
             'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $this->settings->get($user->business_id, $k)])->all(),
             'isNew' => $request->boolean('new'),
+            'customerFields' => CustomerField::where('print_on_receipt', true)->orderBy('id')->get(),
         ]);
     }
 }

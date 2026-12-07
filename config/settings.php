@@ -6,16 +6,16 @@
 | and fall back to these defaults. Types: bool, int, string, text, select, money
 | (stored as integer kobo), list (array of strings).
 |
-| Settings that belong to later phases' data (drivers list, crate types, custom
-| fields, price levels, logo/colours, API keys) are NOT here — they ship with their phase.
+| Settings that belong to later phases' data (crate types,
+| price levels, logo/colours, API keys) are NOT here — they ship with their phase.
 | No Restaurant / Hotel / Online Shop / Price Checker / Pharmacy switches exist (Section 18).
 */
 return [
     'sections' => [
         'Business' => ['business', 'preferences', 'authorization'],
         'Selling' => ['sales_pos', 'tax', 'receipts', 'presale'],
-        'Customers' => ['credit'],
-        'Drinks wholesale' => ['discount_limits', 'crates'],
+        'Customers' => ['credit', 'customer_fields'],
+        'Drinks wholesale' => ['drivers', 'discount_limits', 'crates'],
     ],
 
     'groups' => [
@@ -24,6 +24,7 @@ return [
         'preferences' => ['label' => 'Preferences', 'fields' => [
             'currency' => ['type' => 'select', 'default' => 'NGN', 'label' => 'Currency', 'options' => ['NGN' => 'Naira (₦)']],
             'timezone' => ['type' => 'select', 'default' => 'Africa/Lagos', 'label' => 'Timezone', 'options' => ['Africa/Lagos' => 'Africa/Lagos (WAT)']],
+            'dashboard_tagline' => ['type' => 'string', 'default' => '', 'label' => 'Line under your business name on the dashboard (e.g. Coca-Cola MDP)'],
             'date_format' => ['type' => 'select', 'default' => 'DD/MM/YYYY', 'label' => 'Date format', 'options' => ['DD/MM/YYYY' => 'DD/MM/YYYY', 'MM/DD/YYYY' => 'MM/DD/YYYY', 'YYYY-MM-DD' => 'YYYY-MM-DD']],
             'time_format' => ['type' => 'select', 'default' => '24h', 'label' => 'Time format', 'options' => ['24h' => '24-hour', '12h' => '12-hour']],
             'low_stock_threshold' => ['type' => 'int', 'default' => 10, 'min' => 0, 'label' => 'Low stock alert level'],
@@ -32,7 +33,8 @@ return [
             'barcode' => ['type' => 'bool', 'default' => true, 'label' => 'Barcode'],
             'auto_sku' => ['type' => 'bool', 'default' => true, 'label' => 'Auto SKU'],
             'track_expiry' => ['type' => 'bool', 'default' => true, 'label' => 'Track expiry'],
-            'track_batches' => ['type' => 'bool', 'default' => false, 'label' => 'Track batches'],
+            'require_expiry' => ['type' => 'bool', 'default' => true, 'label' => 'Require an expiry date on every delivery (when expiry is tracked)'],
+            'track_batches' => ['type' => 'bool', 'default' => true, 'label' => 'Track batches'],
             'negative_stock' => ['type' => 'bool', 'default' => false, 'label' => 'Allow negative stock'],
             'sell_below_cost' => ['type' => 'bool', 'default' => false, 'label' => 'Allow selling below cost'],
             'product_variations' => ['type' => 'bool', 'default' => true, 'label' => 'Product variations'],
@@ -47,7 +49,7 @@ return [
         ]],
 
         'sales_pos' => ['label' => 'Sales & POS', 'fields' => [
-            'price_override' => ['type' => 'bool', 'default' => true, 'label' => 'Price override (still needs the Alter Selling Price permission)'],
+            'price_override' => ['type' => 'bool', 'default' => false, 'label' => 'Price override (still needs the Alter Selling Price permission)'],
             'decimal_quantity' => ['type' => 'bool', 'default' => false, 'label' => 'Decimal quantity'],
             'bulk_sale' => ['type' => 'bool', 'default' => true, 'label' => 'Bulk sale (pack / carton / crate)'],
             'cash_register' => ['type' => 'bool', 'default' => true, 'label' => 'Cash register / till'],
@@ -87,11 +89,15 @@ return [
             'dockets_enabled' => ['type' => 'bool', 'default' => true, 'label' => 'Dockets (slip marked "DOCKET — NOT A RECEIPT"; stock is not reserved)'],
         ]],
 
-        'credit' =>['label' => 'Credit & Reminders', 'fields' => [
+        'credit' => ['label' => 'Credit & Reminders', 'fields' => [
             'credit_term_days' => ['type' => 'int', 'default' => 30, 'min' => 0, 'label' => 'Credit term (days)'],
             'reminder_early_days' => ['type' => 'int', 'default' => 3, 'min' => 0, 'label' => 'Early reminder (days before due)'],
             'reminder_overdue_every_days' => ['type' => 'int', 'default' => 7, 'min' => 1, 'label' => 'Overdue reminder every (days)'],
         ]],
+
+        'customer_fields' => ['label' => 'Custom Fields', 'help' => 'Extra details to keep on every customer.', 'custom' => true, 'fields' => []],
+
+        'drivers' => ['label' => 'Drivers', 'help' => 'People who take drinks out. They do not sign in to the app.', 'custom' => true, 'fields' => []],
 
         'discount_limits' => ['label' => 'Discount Limits', 'custom' => true, 'fields' => []],
 

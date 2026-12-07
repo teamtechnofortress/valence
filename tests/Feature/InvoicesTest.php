@@ -1,0 +1,377 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BulkPrice;
+use App\Models\Credit;
+use App\Models\Customer;
+use App\Models\DeliveryNote;
+use App\Models\Invoice;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\User;
+use App\Services\Settings;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** Invoices and Delivery Notes — spec Sections 8, 21 and 23. */
+class InvoicesTest extends TestCase
+{
+    /** Two crates at ₦8,500.00 with 7.5% VAT. */
+    private const TOTAL = 1827500;
+
+    private User $owner;
+
+    private Product $malt;
+
+    private BulkPrice $crate;
+
+    private Customer $buyer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-10 09:00', 'Africa/Lagos'));
+        $this->owner = $this->registerBusiness();
+        $this->malt = Product::create(['business_id' => $this->owner->business_id, 'name' => 'Malt 33cl', 'sku' => 'MALT',
+            'cost' => 30000, 'selling_price' => 40000, 'stock' => 240, 'allow_bulk_sale' => true]);
+        $this->crate = BulkPrice::create(['business_id' => $this->owner->business_id, 'product_id' => $this->malt->id,
+            'bulk_unit' => 'Crate', 'units_per_bulk' => 24, 'price' => 850000]);
+        $this->buyer = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Mama Nkechi', 'status' => 'active',
+            'phone' => '+2348031234567', 'address' => '4 Allen Avenue']);
+    }
+
+    private function form(array $over = []): array
+    {
+        return array_merge([
+            'token' => (string) Str::uuid(),
+            'customer_id' => $this->buyer->id,
+            'items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '2'], ['what' => '', 'qty' => '']],
+            'order_channel' => 'WhatsApp',
+            'due_date' => '2026-12-10',
+            'delivery_address' => '4 Allen Avenue',
+            'terms' => 'Payment on delivery',
+            'action' => 'issue',
+        ], $over);
+    }
+
+    private function send(array $over = [], ?User $by = null): TestResponse
+    {
+        return $this->signedIn($by ?? $this->owner)->from('/invoices/create')->post('/invoices', $this->form($over));
+    }
+
+    private function invoice(array $over = []): Invoice
+    {
+        $this->send($over)->assertSessionHasNoErrors()->assertRedirect();
+
+        return $this->latest();
+    }
+
+    private function latest(): Invoice
+    {
+        return Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail();
+    }
+
+    private function note(Invoice $invoice): ?DeliveryNote
+    {
+        return DeliveryNote::withoutGlobalScope('business')->where('invoice_id', $invoice->id)->first();
+    }
+
+    private function sale(Invoice $invoice): Sale
+    {
+        return Sale::withoutGlobalScope('business')->findOrFail($invoice->sale_id);
+    }
+
+    private function credit(Invoice $invoice): Credit
+    {
+        return Credit::withoutGlobalScope('business')->where('sale_id', $invoice->sale_id)->firstOrFail();
+    }
+
+    private function stock(): float
+    {
+        return (float) Product::withoutGlobalScope('business')->find($this->malt->id)->stock;
+    }
+
+    private function pay(Invoice $invoice, string $amount): void
+    {
+        $this->signedIn($this->owner)->post('/credits/'.$this->credit($invoice)->id.'/payments',
+            ['token' => (string) Str::uuid(), 'amount' => $amount, 'method' => 'Cash'])->assertSessionHasNoErrors();
+    }
+
+    private function wording(Invoice $invoice): string
+    {
+        $invoice = Invoice::withoutGlobalScope('business')->with('sale.credit')->findOrFail($invoice->id);
+
+        return $invoice->state(Carbon::now('Africa/Lagos')->toDateString())[1];
+    }
+
+    private function stats(): array
+    {
+        return $this->signedIn($this->owner)->get('/invoices')->assertOk()->viewData('stats');
+    }
+
+    private function assertNothingHappened(): void
+    {
+        $this->assertSame(0, Invoice::withoutGlobalScope('business')->count());
+        $this->assertSame(0, DeliveryNote::withoutGlobalScope('business')->count());
+        $this->assertSame(0, Sale::withoutGlobalScope('business')->count());
+        $this->assertSame(240.0, $this->stock());
+    }
+
+    // ---- Section 23 ----------------------------------------------------------
+
+    public function test_creating_an_invoice_raises_a_linked_delivery_note(): void
+    {
+        $response = $this->send()->assertSessionHasNoErrors();
+        $invoice = $this->latest();
+        $note = $this->note($invoice);
+
+        $this->assertSame('INV-20261210-'.str_pad((string) $invoice->id, 5, '0', STR_PAD_LEFT), $invoice->number);
+        $this->assertSame('DN-20261210-'.str_pad((string) $note->id, 5, '0', STR_PAD_LEFT), $note->number);
+        $response->assertRedirect("/invoices/{$invoice->id}")
+            ->assertSessionHas('success', "Invoice {$invoice->number} created and delivery note {$note->number} raised.");
+        $this->assertSame(['Payment on delivery', '4 Allen Avenue', $this->owner->id], [$note->terms, $note->delivery_address, $note->user_id]);
+
+        foreach (["/delivery-notes/{$note->id}", "/delivery-notes/{$note->id}/print"] as $page) {
+            $this->signedIn($this->owner)->get($page)->assertOk()
+                ->assertSee('LPO Number')->assertSee($invoice->number)->assertSee($note->number)->assertSee('10/12/2026')
+                ->assertSee('Created By')->assertSee($this->owner->name)->assertSee('Payment on delivery')
+                ->assertSee('4 Allen Avenue')->assertSee('Malt 33cl')->assertSee('Crate of 24');
+        }
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee($note->number);
+        $this->signedIn($this->owner)->get('/invoices')->assertSee($invoice->number)->assertSee($note->number);
+    }
+
+    public function test_no_address_means_collected_at_the_warehouse(): void
+    {
+        $note = $this->note($this->invoice(['delivery_address' => '']));
+
+        $this->signedIn($this->owner)->get("/delivery-notes/{$note->id}/print")->assertSee('Collected at the warehouse');
+    }
+
+    /** The client delivers first and is paid at delivery. */
+    public function test_the_drinks_leave_at_once_and_payment_moves_it_to_paid(): void
+    {
+        $invoice = $this->invoice();
+
+        $this->assertSame(192.0, $this->stock(), '2 crates of 24');
+        $this->assertSame(self::TOTAL, $this->sale($invoice)->total);
+        $this->assertSame([self::TOTAL, '2026-12-10'], [$this->credit($invoice)->outstanding(), $this->credit($invoice)->due_date->toDateString()]);
+        $this->assertSame('Pending', $this->wording($invoice));
+        $this->assertSame(self::TOTAL, $this->signedIn($this->owner)->get('/credits')->viewData('cards')['owed']);
+
+        $this->pay($invoice, '10000');
+        $this->assertSame('Pending', $this->wording($invoice));
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('₦8,275.00');
+
+        $this->pay($invoice, '8275');
+        $this->assertSame('Paid', $this->wording($invoice));
+        $this->assertSame(['count' => 1, 'value' => self::TOTAL, 'pending' => 0, 'overdue' => 0, 'paid' => 1], $this->stats());
+        $this->assertSame(192.0, $this->stock(), 'paying moves no stock');
+    }
+
+    public function test_a_blocked_customer_gets_no_invoice(): void
+    {
+        $this->buyer->update(['status' => 'blocked']);
+
+        $this->send()->assertSessionHasErrors('customer_id');
+        $this->assertNothingHappened();
+    }
+
+    // ---- Create --------------------------------------------------------------
+
+    public function test_a_refused_invoice_leaves_nothing_behind(): void
+    {
+        $this->send(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '11']]])->assertSessionHasErrors('items');
+        $this->send(['items' => [['what' => '', 'qty' => '']]])->assertSessionHasErrors('items');
+        $this->send(['customer_id' => ''])->assertSessionHasErrors('customer_id');
+        $this->send(['due_date' => '2026-12-09'])->assertSessionHasErrors('due_date');
+        $this->send(['order_channel' => 'Pigeon'])->assertSessionHasErrors('order_channel');
+
+        $this->assertNothingHappened();
+    }
+
+    public function test_the_same_form_sent_twice_makes_one_invoice(): void
+    {
+        $this->invoice(['token' => 'one']);
+        $this->invoice(['token' => 'one']);
+
+        $this->assertSame(1, Invoice::withoutGlobalScope('business')->count());
+        $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
+        $this->assertSame(192.0, $this->stock());
+    }
+
+    public function test_an_authorization_code_is_honoured(): void
+    {
+        app(Settings::class)->set($this->owner->business_id, 'auth_enabled', true);
+        app(Settings::class)->set($this->owner->business_id, 'auth_credit_sale', true);
+
+        $this->signedIn($this->owner)->get('/invoices/create')->assertSee('Email me a code');
+        $this->send(['auth_code' => '000000'])->assertSessionHasErrors('auth_code');
+        $this->assertNothingHappened();
+    }
+
+    public function test_a_draft_moves_nothing_until_it_is_issued(): void
+    {
+        $draft = $this->invoice(['action' => 'draft']);
+
+        $this->assertSame('Draft', $this->wording($draft));
+        $this->assertSame(240.0, $this->stock());
+        $this->assertNull($this->note($draft));
+        $this->assertSame(0, Sale::withoutGlobalScope('business')->count());
+        $this->assertSame(['count' => 1, 'value' => 0, 'pending' => 0, 'overdue' => 0, 'paid' => 0], $this->stats());
+        $this->signedIn($this->owner)->get("/invoices/{$draft->id}")->assertOk()->assertSee('₦18,275.00')->assertSee('Issue Invoice');
+        $this->signedIn($this->owner)->get("/invoices/{$draft->id}/print")->assertSee('DRAFT');
+
+        // Edit it down to one crate, then issue.
+        $this->signedIn($this->owner)->get("/invoices/{$draft->id}/edit")->assertOk()->assertSee('value="2"', false);
+        $this->signedIn($this->owner)->put("/invoices/{$draft->id}", $this->form(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '1']]]))
+            ->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->post("/invoices/{$draft->id}/issue")->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->post("/invoices/{$draft->id}/issue")->assertSessionHasNoErrors();
+
+        $invoice = $this->latest();
+        $this->assertSame(216.0, $this->stock(), 'issued once');
+        $this->assertSame('Pending', $this->wording($invoice));
+        $this->assertNotNull($this->note($invoice));
+        $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
+    }
+
+    // ---- Tabs and filters ----------------------------------------------------
+
+    public function test_tabs_stats_and_filters(): void
+    {
+        $late = $this->invoice(['items' => [['what' => "product:{$this->malt->id}::", 'qty' => '1']]]); // ₦430
+        $paid = $this->invoice(['items' => [['what' => "product:{$this->malt->id}::", 'qty' => '2']]]);
+        $this->pay($paid, '860');
+        Carbon::setTestNow(Carbon::parse('2026-12-12 09:00', 'Africa/Lagos'));
+        $open = $this->invoice(['due_date' => '2026-12-20']);
+        $draft = $this->invoice(['action' => 'draft', 'due_date' => '2026-12-20']);
+
+        $list = fn (string $query) => $this->signedIn($this->owner)->get('/invoices?'.$query)->assertOk()->viewData('invoices')->pluck('id')->sort()->values()->all();
+        $this->assertSame([$late->id, $paid->id, $open->id, $draft->id], $list('tab=all'));
+        $this->assertSame([$open->id], $list('tab=pending'));
+        $this->assertSame([$late->id], $list('tab=overdue'));
+        $this->assertSame([$paid->id], $list('tab=paid'));
+        $this->assertSame([$draft->id], $list('tab=draft'));
+        $this->assertSame([$open->id, $draft->id], $list('from=2026-12-12'));
+        $this->assertSame([$paid->id], $list('min=500&max=1000'));
+        $this->assertSame(['count' => 4, 'value' => 43000 + 86000 + self::TOTAL, 'pending' => 1, 'overdue' => 1, 'paid' => 1], $this->stats());
+        $this->signedIn($this->owner)->get('/invoices?min=abc')->assertRedirect('/invoices');
+    }
+
+    public function test_print_shows_the_payment_instructions_and_totals(): void
+    {
+        app(Settings::class)->set($this->owner->business_id, 'payment_instructions', 'GTBank 0123456789');
+        $invoice = $this->invoice();
+
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()
+            ->assertSee('GTBank 0123456789')->assertSee('₦18,275.00')->assertSee('Balance due')->assertSee('Print / Save as PDF');
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('wa.me/2348031234567', false);
+        $this->signedIn($this->owner)->get("/sales/{$invoice->sale_id}")->assertSee($invoice->number);
+    }
+
+    // ---- Edit, cancel, delete ------------------------------------------------
+
+    public function test_an_issued_invoice_only_changes_what_moves_nothing(): void
+    {
+        $invoice = $this->invoice();
+        $this->signedIn($this->owner)->put("/invoices/{$invoice->id}", ['order_channel' => 'Phone', 'due_date' => '2026-12-25',
+            'notes' => 'Call first', 'items' => [['what' => "product:{$this->malt->id}::", 'qty' => '99']]])->assertSessionHasNoErrors();
+
+        $this->assertSame(['Phone', 'Call first'], [$invoice->fresh()->order_channel, $invoice->fresh()->notes]);
+        $this->assertSame('2026-12-25', $this->credit($invoice)->due_date->toDateString());
+        $this->assertSame(192.0, $this->stock());
+        $this->assertSame(self::TOTAL, $this->sale($invoice)->total);
+    }
+
+    public function test_cancelling_an_unpaid_invoice_restores_stock_and_clears_the_debt(): void
+    {
+        $invoice = $this->invoice();
+        $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasErrors('invoice');
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel")->assertSessionHasErrors('confirm');
+
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(240.0, $this->stock());
+        $this->assertSame(0, $this->credit($invoice)->outstanding());
+        $this->assertSame('Cancelled', $this->wording($invoice));
+        $this->assertSame(0, $this->stats()['value']);
+        $this->signedIn($this->owner)->get('/delivery-notes/'.$this->note($invoice)->id.'/print')->assertSee('DO NOT DELIVER');
+
+        $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasNoErrors();
+        $this->assertSoftDeleted($invoice);
+        $this->assertNull($this->note($invoice));
+        $this->assertSame(1, Sale::withoutGlobalScope('business')->count(), 'the record of the sale stays');
+    }
+
+    public function test_an_invoice_with_money_on_it_cannot_be_cancelled(): void
+    {
+        $invoice = $this->invoice();
+        $this->pay($invoice, '100');
+
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasErrors('invoice');
+        $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasErrors('invoice');
+        $this->assertSame(192.0, $this->stock());
+        $this->assertSame('Pending', $this->wording($invoice));
+    }
+
+    public function test_there_is_only_ever_one_live_delivery_note(): void
+    {
+        $invoice = $this->invoice();
+        $first = $this->note($invoice);
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/delivery-note");
+        $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
+
+        $this->signedIn($this->owner)->put("/delivery-notes/{$first->id}", ['delivery_address' => '9 New Road', 'terms' => 'Paid'])->assertSessionHasNoErrors();
+        $this->assertSame('9 New Road', $first->fresh()->delivery_address);
+
+        $this->signedIn($this->owner)->delete("/delivery-notes/{$first->id}");
+        $this->assertNull($this->note($invoice));
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/delivery-note")->assertSessionHasNoErrors();
+        $this->assertNotSame($first->number, $this->note($invoice)->number);
+    }
+
+    public function test_delivery_notes_can_be_switched_off(): void
+    {
+        app(Settings::class)->set($this->owner->business_id, 'delivery_note', false);
+        $invoice = $this->invoice();
+
+        $this->assertNull($this->note($invoice));
+    }
+
+    // ---- Guards --------------------------------------------------------------
+
+    public function test_roles_and_tenancy_are_enforced_on_the_server(): void
+    {
+        $invoice = $this->invoice();
+        $note = $this->note($invoice);
+
+        foreach (['Cashier', 'Store Keeper'] as $role) {
+            $user = $this->addMember($this->owner, $role);
+            $this->signedIn($user)->get('/invoices')->assertForbidden();
+            $this->send([], $user)->assertForbidden();
+        }
+        $staff = $this->addMember($this->owner, 'Staff');
+        $this->signedIn($staff)->get("/invoices/{$invoice->id}")->assertOk()->assertDontSee('Cancel Invoice')->assertDontSee('Record Payment');
+        $this->signedIn($staff)->delete("/delivery-notes/{$note->id}")->assertForbidden();
+
+        // The manager raises and cancels, as the owner does.
+        $manager = $this->addMember($this->owner, 'Manager');
+        $this->send([], $manager)->assertSessionHasNoErrors();
+        $this->assertSame(144.0, $this->stock());
+        $this->signedIn($this->addMember($this->owner, 'Staff'))->post("/invoices/{$this->latest()->id}/cancel", ['confirm' => '1'])->assertForbidden();
+        $this->signedIn($manager)->post("/invoices/{$this->latest()->id}/cancel", ['confirm' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(192.0, $this->stock());
+
+        $other = $this->registerBusiness();
+        foreach (["/invoices/{$invoice->id}", "/invoices/{$invoice->id}/print", "/delivery-notes/{$note->id}", "/delivery-notes/{$note->id}/print"] as $page) {
+            $this->signedIn($other)->get($page)->assertNotFound();
+        }
+        $this->signedIn($other)->delete("/invoices/{$invoice->id}")->assertNotFound();
+        $this->send([], $other)->assertSessionHasErrors(); // neither the customer nor the product is theirs
+        $this->assertSame(192.0, $this->stock());
+        $this->assertSame(0, $this->signedIn($other)->get('/invoices')->viewData('stats')['count']);
+    }
+}

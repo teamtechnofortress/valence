@@ -9,8 +9,8 @@
 @php
   $me = auth()->user();
   $store = $me->store();
-  $quick = [['New Sale','sales.create','sales.create'],['Add Product','products.index','products.create'],['Add Customer','customers.index','customers.create'],
-            ['Create Invoice','invoices.index','invoices.create'],['Record Expense','expenses.index','expenses.create'],['Record Purchase','purchases.index','purchases.create']];
+  $quick = [['New Sale','sales.create','sales.create'],['Add Product','products.index','products.create'],['Add Customer','customers.create','customers.create'],
+            ['Create Invoice','invoices.create','invoices.create'],['Record Expense','expenses.create','expenses.create'],['Record Purchase','purchases.create','purchases.create']];
   $palette = [];
   foreach ($quick as [$l,$r,$p]) { if ($me->hasPermission($p)) $palette[] = ['label'=>$l,'url'=>route($r),'group'=>'Quick action']; }
   foreach (config('navigation') as $sec) foreach ($sec['items'] as $it) {

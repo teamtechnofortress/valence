@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToBusiness;
+use App\Services\BatchStock;
 use App\Services\Settings;
 use App\Support\BusinessContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,12 +82,16 @@ class Product extends Model
         return $q->whereRaw('stock <= CASE WHEN min_stock_level > 0 THEN min_stock_level ELSE ? END', [$fallback]);
     }
 
-    /** Expiry date within the business expiry-alert window (default 30 days). */
+    /** Its own expiry date, or a batch still in stock, falls inside the expiry-alert window (default 30 days). */
     public function scopeExpiringSoon(Builder $q): Builder
     {
-        $days = (int) app(Settings::class)->get(app(BusinessContext::class)->businessId(), 'expiry_alert_days');
+        $business = app(BusinessContext::class)->businessId();
+        $days = (int) app(Settings::class)->get($business, 'expiry_alert_days');
+        $batches = app(BatchStock::class)->expiringProductIds($business);
 
-        return $q->whereNotNull('expiry_date')->whereDate('expiry_date', '<=', now()->addDays($days));
+        return $q->where(fn (Builder $w) => $w
+            ->where(fn (Builder $d) => $d->whereNotNull('expiry_date')->whereDate('expiry_date', '<=', now()->addDays($days)))
+            ->orWhereIn($q->qualifyColumn('id'), $batches));
     }
 
     // ---- Helpers ------------------------------------------------------------

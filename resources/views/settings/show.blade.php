@@ -12,14 +12,17 @@
     @endforeach
   </nav>
   <div>
-    @unless($canEdit)<div class="banner info">You can view these settings but your role cannot change them.</div>@endunless
+    @unless($canEdit || $group === 'drivers')<div class="banner info">You can view these settings but your role cannot change them.</div>@endunless
     <div class="card"><h2>{{ $def['label'] }}</h2>
       @if(!empty($def['help']))<p class="muted">{{ $def['help'] }}</p>@endif
 
       @if($group === 'business') @include('settings.business')
       @elseif($group === 'discount_limits') @include('settings.discount-limits')
+      @elseif($group === 'customer_fields') @include('settings.customer-fields')
+      @elseif($group === 'drivers') @include('settings.drivers')
       @else
         @if($group === 'tax') @include('settings.tax-records') @endif
+        @if($group === 'crates') @include('settings.crate-types') @endif
         @if(!empty($def['fields']))
           <form method="POST" action="{{ route('settings.update',$group) }}">@csrf @method('PUT')
             <fieldset @disabled(!$canEdit) style="border:0;padding:0;margin:0">
