@@ -274,7 +274,7 @@ class SalesImport
         $customer = null;
         if ($data['customer'] !== null) {
             $customer = Customer::whereRaw('LOWER(name) = ?', [mb_strtolower($data['customer'])])->first()
-                ?? Customer::create(['name' => $data['customer'], 'status' => 'active']);
+                ?? Customer::create(['name' => $data['customer'], 'type' => Customer::SALESMAN, 'status' => 'active']);
         }
 
         $sale = Sale::create([

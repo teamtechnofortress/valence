@@ -7,7 +7,7 @@
   <input type="hidden" name="token" value="{{ old('token', $token) }}">
   <label for="customer_id">Customer <span class="req">*</span></label>
   <select id="customer_id" name="customer_id" required><option value="">Choose who owes</option>
-    @foreach($customers as $c)<option value="{{ $c->id }}" @selected(old('customer_id') == $c->id)>{{ $c->name }}{{ $c->isSalesman() ? ' (salesman)' : '' }}{{ $c->phone ? ' · '.$c->phone : '' }}</option>@endforeach
+    @foreach($customers as $c)<option value="{{ $c->id }}" @selected(old('customer_id') == $c->id)>{{ $c->name }}{{ $c->phone ? ' · '.$c->phone : '' }}</option>@endforeach
   </select>
   @if($customers->isEmpty())<p class="help">Add the person under <a href="{{ route('customers.create') }}">Customers</a> first.</p>@endif
   <div class="grid-2">

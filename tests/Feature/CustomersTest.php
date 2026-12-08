@@ -105,7 +105,7 @@ class CustomersTest extends TestCase
         $this->signedIn($this->owner)->put("/customers/{$customer->id}", ['name' => 'Mama N.', 'type' => 'salesman', 'phone' => '09031234567'])
             ->assertSessionHasNoErrors();
         $customer->refresh();
-        $this->assertSame(['Mama N.', 'salesman', '+2349031234567', null], [$customer->name, $customer->type, $customer->phone, $customer->group_id]);
+        $this->assertSame(['Mama N.', 'salesman', '+2349031234567', $group->id], [$customer->name, $customer->type, $customer->phone, $customer->group_id]);
 
         $this->signedIn($this->owner)->post('/customers', ['name' => '', 'type' => 'x', 'phone' => '123', 'email' => 'no'])
             ->assertSessionHasErrors(['name', 'type', 'phone', 'email']);
@@ -129,7 +129,7 @@ class CustomersTest extends TestCase
         $this->assertSame([], $this->names('q=nobody'));
     }
 
-    public function test_status_group_and_tab_filters_and_the_cards(): void
+    public function test_status_and_group_filters_and_the_cards(): void
     {
         $group = CustomerGroup::create(['business_id' => $this->owner->business_id, 'name' => 'VIP']);
         $owing = $this->add(['name' => 'Owing One', 'group_id' => $group->id]);
@@ -139,15 +139,15 @@ class CustomersTest extends TestCase
         $this->add(['name' => 'Good One']);
         $this->add(['name' => 'Emeka', 'type' => 'salesman']);
 
-        $this->assertSame(['Blocked One', 'Good One', 'Owing One'], $this->names(''));
-        $this->assertSame(['Blocked One', 'Emeka', 'Good One', 'Owing One'], $this->names('tab=all'));
-        $this->assertSame(['Good One', 'Owing One'], $this->names('status=active'));
+        // One list: everyone on it is a salesman.
+        $this->assertSame(['Blocked One', 'Emeka', 'Good One', 'Owing One'], $this->names(''));
+        $this->assertSame(['Emeka', 'Good One', 'Owing One'], $this->names('status=active'));
         $this->assertSame(['Owing One'], $this->names('status=credit'));
         $this->assertSame(['Blocked One'], $this->names('status=blocked'));
         $this->assertSame(['Owing One'], $this->names('group='.$group->id));
 
         $stats = $this->signedIn($this->owner)->get('/customers')->viewData('stats');
-        $this->assertSame(['total' => 3, 'active' => 2, 'withCredit' => 1, 'outstanding' => 21500], $stats);
+        $this->assertSame(['total' => 4, 'active' => 3, 'withCredit' => 1, 'outstanding' => 21500], $stats);
     }
 
     public function test_outstanding_follows_returns_from_the_one_ledger(): void
@@ -187,7 +187,7 @@ class CustomersTest extends TestCase
         $area = $this->field(['label' => 'Area', 'type' => 'dropdown', 'options' => 'Ikeja, Yaba', 'is_required' => 1, 'show_on_list' => 1, 'print_on_receipt' => 1]);
         $since = $this->field(['label' => 'Since', 'type' => 'date']);
 
-        $this->signedIn($this->owner)->post('/customers', ['name' => 'A', 'type' => 'customer'])->assertSessionHasErrors("custom.{$area->id}");
+        $this->signedIn($this->owner)->post('/customers', ['name' => 'A', 'type' => 'customer', 'custom' => [$area->id => '']])->assertSessionHasErrors("custom.{$area->id}");
         $this->signedIn($this->owner)->post('/customers', ['name' => 'A', 'type' => 'customer', 'custom' => [$area->id => 'Lekki', $since->id => 'soon']])
             ->assertSessionHasErrors(["custom.{$area->id}", "custom.{$since->id}"]);
 
@@ -218,7 +218,7 @@ class CustomersTest extends TestCase
             ->assertSessionHasNoErrors()->assertSessionHas('success', 'Imported 2 customer(s). Skipped 2 already on file.');
 
         $ada = Customer::withoutGlobalScope('business')->where('name', 'Ada')->firstOrFail();
-        $this->assertSame(['+2348051112222', 'Yaba', 'customer'], [$ada->phone, $ada->custom[$area->id], $ada->type]);
+        $this->assertSame(['+2348051112222', 'Yaba', 'salesman'], [$ada->phone, $ada->custom[$area->id], $ada->type]); // whatever the file says
         $emeka = Customer::withoutGlobalScope('business')->where('name', 'Emeka')->firstOrFail();
         $this->assertSame(['salesman', 'blocked', $ada->group_id], [$emeka->type, $emeka->status, $emeka->group_id]);
         $this->assertSame(1, CustomerGroup::withoutGlobalScope('business')->count());
@@ -265,5 +265,16 @@ class CustomersTest extends TestCase
         $this->signedIn($other)->post("/customers/{$buyer->id}/block", ['blocked' => 1])->assertNotFound();
         $this->signedIn($other)->delete("/customers/groups/{$group->id}")->assertNotFound();
         $this->signedIn($other)->post('/customers', ['name' => 'x', 'type' => 'customer', 'group_id' => $group->id])->assertSessionHasErrors('group_id');
+    }
+
+    public function test_the_form_stops_at_address_and_saving_it_keeps_the_rest(): void
+    {
+        $group = CustomerGroup::create(['business_id' => $this->owner->business_id, 'name' => 'Island']);
+        $customer = $this->add(['group_id' => $group->id]);
+
+        $this->signedIn($this->owner)->get("/customers/{$customer->id}/edit")->assertOk()->assertSee('Address')
+            ->assertDontSee('Price group')->assertDontSee('Salesman who serves them');
+        $this->put("/customers/{$customer->id}", ['name' => 'New Name', 'type' => 'customer'])->assertSessionHasNoErrors();
+        $this->assertSame($group->id, $customer->fresh()->group_id);
     }
 }

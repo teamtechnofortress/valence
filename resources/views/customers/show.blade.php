@@ -4,7 +4,7 @@
 <div class="page-head">
   <h1>{{ $customer->name }}</h1>
   <div class="head-actions">
-    <a class="btn" href="{{ route('customers.index', $customer->isSalesman() ? ['tab' => 'all'] : []) }}">Back</a>
+    <a class="btn" href="{{ route('customers.index') }}">Back</a>
     @can('customers.edit')
       <a class="btn" href="{{ route('customers.edit', $customer) }}">Edit</a>
       <form method="POST" action="{{ route('customers.block', $customer) }}"
@@ -22,7 +22,6 @@
   <div class="card"><h2>Details</h2>
     <table><tbody>
       <tr><td class="muted">Salesman ID</td><td>{{ $customer->code }}</td></tr>
-      <tr><td class="muted">Type</td><td>{{ \App\Models\Customer::TYPES[$customer->type] }}</td></tr>
       <tr><td class="muted">Status</td><td>@include('customers._status', ['owes' => $outstanding > 0])</td></tr>
       <tr><td class="muted">Phone</td><td>{{ $customer->phone ?? '—' }}</td></tr>
       <tr><td class="muted">Email</td><td>{{ $customer->email ?? '—' }}</td></tr>

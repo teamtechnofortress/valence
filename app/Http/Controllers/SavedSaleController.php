@@ -48,7 +48,7 @@ class SavedSaleController extends Controller
         $user = $request->user();
         $customer = empty($input['customer_id']) ? null : Customer::find($input['customer_id']);
         if (! empty($input['customer_id']) && ! $customer) {
-            throw ValidationException::withMessages(['customer_id' => 'That customer was not found.']);
+            throw ValidationException::withMessages(['customer_id' => 'That salesman was not found.']);
         }
 
         // The same price and discount rules as a sale; everything is checked again on completion.

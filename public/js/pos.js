@@ -264,19 +264,15 @@
   // ---- customers ----
   function renderCustomers(selected) {
     var q = $('customer-search').value.trim().toLowerCase(), sel = $('customer');
-    var type = $('buyer-type').value;
     var keep = selected !== undefined ? String(selected) : sel.value;
     sel.innerHTML = '';
-    sel.appendChild(option('', type === 'salesman' ? 'Choose salesman…' : 'Walk-in Customer'));
+    sel.appendChild(option('', 'Walk-in Customer'));
     T.customers.forEach(function (c) {
-      if (c.type !== type) return;
       if (q && String(c.id) !== keep && (c.name + ' ' + (c.phone || '')).toLowerCase().indexOf(q) < 0) return;
       sel.appendChild(option(c.id, c.name + (c.phone ? ' · ' + c.phone : '') + (c.status === 'blocked' ? ' (blocked)' : '')));
     });
     sel.value = keep;
     if (sel.selectedIndex < 0) sel.value = '';
-    sel.setAttribute('aria-label', type === 'salesman' ? 'Salesman' : 'Customer');
-    $('customer-search').placeholder = type === 'salesman' ? 'Search salesmen' : 'Search registered customers';
     syncStoreCredit();
   }
 
@@ -306,7 +302,7 @@
   function reset() {
     cart = []; savedId = null;
     ['discount', 'note', 'paid', 'code', 'customer-search'].forEach(function (id) { $(id).value = ''; });
-    $('buyer-type').value = 'customer'; $('owing').checked = false; $('method').selectedIndex = 0;
+    $('owing').checked = false; $('method').selectedIndex = 0;
     $('split-rows').innerHTML = '';
     showError(''); renderCustomers(''); renderCart(); syncPayment();
   }
@@ -347,7 +343,6 @@
     var c = saved.customer;
     if (c) {
       if (!T.customers.some(function (x) { return x.id === c.id; })) T.customers.push(c);
-      $('buyer-type').value = c.type;
       renderCustomers(c.id);
     }
     $('discount-type').value = saved.cart.discount_type || 'percent';
@@ -398,7 +393,6 @@
 
   function complete() {
     if (busy || !cart.length) return;
-    if ($('buyer-type').value === 'salesman' && !$('customer').value) return showError('Choose the salesman, or change “Sell to” back to Customer.');
     var t = totals(), m = $('method').value;
     var body = {
       token: token,
@@ -480,10 +474,9 @@
   $('customer-search').addEventListener('input', function () { renderCustomers(); renderTotals(); });
   $('customer').addEventListener('change', function () { syncStoreCredit(); renderTotals(); });
   $('store-credit').addEventListener('change', renderTotals);
-  $('buyer-type').addEventListener('change', function () { $('customer-search').value = ''; renderCustomers(''); renderTotals(); });
   $('customer-new').addEventListener('click', function () { $('customer-form').hidden = !$('customer-form').hidden; });
   $('customer-save').addEventListener('click', function () {
-    post(T.urls.customer, { name: $('customer-name').value, phone: $('customer-phone').value, type: $('buyer-type').value }).then(function (c) {
+    post(T.urls.customer, { name: $('customer-name').value, phone: $('customer-phone').value }).then(function (c) {
       T.customers.push(c); $('customer-search').value = ''; renderCustomers(c.id); renderTotals();
       $('customer-form').hidden = true; $('customer-name').value = $('customer-phone').value = ''; showError('');
     }).catch(function (e) { showError(e.message); });

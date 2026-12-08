@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>New Sale · {{ config('wholesale.brand') }}</title>
-  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/pos.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/pos.css') }}?v={{ filemtime(public_path('css/pos.css')) }}">
 </head>
 <body class="pos-body">
 <header class="pos-top">
@@ -34,13 +34,13 @@
   <section class="pos-cart" aria-label="Cart">
     <div class="pos-row">
       <label for="buyer-type" class="pos-label">Sell to</label>
-      <select id="buyer-type"><option value="customer">Customer</option><option value="salesman">Salesman</option></select>
+      <select id="buyer-type"><option value="salesman">Salesman</option></select>
     </div>
     <div class="pos-row">
-      <select id="customer" aria-label="Customer"></select>
+      <select id="customer" aria-label="Salesman"></select>
       <button type="button" class="btn sm" id="customer-new" hidden>+ New</button>
     </div>
-    <input type="text" id="customer-search" placeholder="Search registered customers" autocomplete="off">
+    <input type="text" id="customer-search" placeholder="Search salesmen" autocomplete="off">
     <div class="pos-row" id="customer-form" hidden>
       <input type="text" id="customer-name" placeholder="Name">
       <input type="text" id="customer-phone" placeholder="Phone (optional)">
@@ -129,6 +129,6 @@
 </div>
 
 <script>window.TILL = @json($till);</script>
-<script src="{{ asset('js/pos.js') }}"></script>
+<script src="{{ asset('js/pos.js') }}?v={{ filemtime(public_path('js/pos.js')) }}"></script>
 </body>
 </html>

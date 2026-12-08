@@ -5,10 +5,9 @@
 <div class="page-head"><h1>Salesmen</h1>
   @can('customers.create')<a class="btn primary" href="{{ route('customers.create') }}">Add Salesman</a>@endcan</div>
 @include('customers._tabs')
-<p class="muted small">{{ $tab === 'all' ? 'Everyone, including those whose Type is Salesman.' : 'Those whose Type is Salesman are listed under All Salesmen.' }}</p>
 
 <div class="grid {{ $showCredit ? 'g4' : 'g2' }}">
-  <div class="card"><div class="stat-label">Total {{ $tab === 'all' ? 'records' : 'salesmen' }}</div><div class="stat" data-figure="total">{{ number_format($stats['total']) }}</div></div>
+  <div class="card"><div class="stat-label">Total salesmen</div><div class="stat" data-figure="total">{{ number_format($stats['total']) }}</div></div>
   <div class="card"><div class="stat-label">Active</div><div class="stat" data-figure="active">{{ number_format($stats['active']) }}</div></div>
   @if($showCredit)
     <div class="card"><div class="stat-label">With credit</div><div class="stat" data-figure="with-credit">{{ number_format($stats['withCredit']) }}</div></div>
@@ -17,7 +16,6 @@
 </div>
 
 <form class="card filters" method="GET" action="{{ route('customers.index') }}">
-  @if($tab === 'all')<input type="hidden" name="tab" value="all">@endif
   <div style="flex:1;min-width:220px"><label for="f-q">Search</label>
     <input type="text" id="f-q" name="q" value="{{ $q }}" placeholder="Name, phone, email or ID"></div>
   <div><label for="f-status">Status</label><select id="f-status" name="status"><option value="">All</option>
@@ -27,7 +25,7 @@
     @foreach($groups as $group)<option value="{{ $group->id }}" @selected(request('group') == $group->id)>{{ $group->name }}</option>@endforeach
   </select></div>
   <button class="btn">Filter</button>
-  @if($filtered)<a class="btn" href="{{ route('customers.index', $tab === 'all' ? ['tab' => 'all'] : []) }}">Reset</a>@endif
+  @if($filtered)<a class="btn" href="{{ route('customers.index') }}">Reset</a>@endif
 </form>
 
 <div class="card table-scroll">
@@ -40,7 +38,6 @@
       <tr>
         <td class="small">{{ $customer->code }}</td>
         <td><a href="{{ route('customers.show', $customer) }}"><b>{{ $customer->name }}</b></a>
-          @if($customer->isSalesman()) <span class="badge off">Salesman</span>@endif
           <div class="muted small">{{ $customer->email }}</div></td>
         <td>{{ $customer->phone ?? '—' }}</td>
         <td>{{ $customer->group?->name ?? '—' }}</td>

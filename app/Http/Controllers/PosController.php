@@ -154,7 +154,7 @@ class PosController extends Controller
             'name' => $v['name'],
             'phone' => NigerianPhone::normalize($v['phone'] ?? null),
             'status' => 'active',
-            'type' => $v['type'] ?? 'customer',
+            'type' => $v['type'] ?? Customer::SALESMAN,
         ]);
 
         ActivityLogger::log('create', 'Customers', "Added {$customer->type} {$customer->name} at the till");

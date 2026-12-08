@@ -195,7 +195,7 @@
     <div class="small muted">{{ $stock['low'] }} low on stock</div></div>
   @endif
   @if($customers)
-  <div class="card tile"><div class="stat-label">Total customers</div><div class="stat" data-figure="customers">{{ number_format($customers['total']) }}</div>
+  <div class="card tile"><div class="stat-label">Total salesmen</div><div class="stat" data-figure="customers">{{ number_format($customers['total']) }}</div>
     <div class="small muted">{{ $customers['month'] }} new this month</div></div>
   @endif
 </div>

@@ -61,8 +61,8 @@ class DashboardStats
             'stock' => $can['stock'] ? $this->stock($user) : null,
             'spent' => $can['spent'] ? $this->spent($periods) : null,
             'customers' => $can['customers'] ? [
-                'total' => Customer::where('type', 'customer')->count(),
-                'month' => Customer::where('type', 'customer')->where('created_at', '>=', $month->copy()->utc())->count(),
+                'total' => Customer::count(),
+                'month' => Customer::where('created_at', '>=', $month->copy()->utc())->count(),
             ] : null,
         ];
     }

@@ -96,7 +96,7 @@ class Checkout
         $subtotal = array_sum(array_column($lines, 'line_total'));
         $customer = empty($input['customer_id']) ? null : Customer::find($input['customer_id']);
         if (! empty($input['customer_id']) && ! $customer) {
-            $this->fail('customer_id', 'That customer was not found.');
+            $this->fail('customer_id', 'That salesman was not found.');
         }
         $discount = $this->discount($user, $subtotal, $input['discount_type'] ?? 'amount', $input['discount_value'] ?? null, $lines, $customer);
         $this->guardBelowCost($bid, $lines, $subtotal, $discount);
@@ -112,7 +112,7 @@ class Checkout
         $applied = 0;
         if (! empty($input['use_store_credit'])) {
             if (! $customer) {
-                $this->fail('customer_id', 'Store credit belongs to a customer or salesman. Choose one.');
+                $this->fail('customer_id', 'Store credit belongs to a registered salesman. Choose one.');
             }
             $applied = min($customer->store_credit, $total);
         }
@@ -410,7 +410,7 @@ class Checkout
     private function creditTerms(User $user, ?Customer $customer, array $input, array $soldAt): string
     {
         if (! $customer) {
-            $this->fail('customer_id', 'A credit sale needs a registered customer or a salesman, not Walk-in Customer.');
+            $this->fail('customer_id', 'A credit sale needs a registered salesman, not Walk-in Customer.');
         }
         if ($customer->status === 'blocked') {
             $this->fail('customer_id', "{$customer->name} is blocked and cannot buy on credit.");

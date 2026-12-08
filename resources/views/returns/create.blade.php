@@ -21,7 +21,7 @@
         <tr>
           <td>{{ fmt_datetime($row->sold_at) }}</td>
           <td>{{ $row->number }}</td>
-          <td>{{ $row->customer?->name ?? 'Walk-in Customer' }}{{ $row->customer?->isSalesman() ? ' (salesman)' : '' }}</td>
+          <td>{{ $row->customer?->name ?? 'Walk-in Customer' }}</td>
           <td>{{ money($row->netTotal()) }}</td>
           <td>{{ $row->credit?->outstanding() > 0 ? money($row->credit->outstanding()) : '—' }}</td>
           <td class="right"><a class="btn sm" href="{{ route('sales.returns.create', ['sale' => $row->id]) }}">Select</a></td>

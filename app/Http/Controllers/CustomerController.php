@@ -23,13 +23,12 @@ use Illuminate\Validation\Rule;
  */
 class CustomerController extends Controller
 {
-    private const CSV_COLUMNS = ['Name', 'Type', 'Phone', 'Email', 'Address', 'Group', 'Status'];
+    private const CSV_COLUMNS = ['Name', 'Phone', 'Email', 'Address', 'Group', 'Status'];
 
     private const STATUSES = ['active' => 'Active', 'credit' => 'Credit', 'blocked' => 'Blocked'];
 
     public function index(Request $request)
     {
-        $tab = $request->query('tab') === 'all' ? 'all' : 'customers';
         $q = is_string($request->query('q')) ? $request->query('q') : '';
         $status = array_key_exists((string) $request->query('status'), self::STATUSES) ? $request->query('status') : null;
         $credit = $request->user()->hasPermission('credits.view');
@@ -37,7 +36,7 @@ class CustomerController extends Controller
             $status = null;
         }
 
-        $base = fn () => Customer::query()->when($tab === 'customers', fn (Builder $w) => $w->where('type', 'customer'));
+        $base = fn () => Customer::query();
 
         $customers = $base()->with('group')->search($q)
             ->when($status === 'active', fn (Builder $w) => $w->where('status', 'active'))
@@ -49,7 +48,7 @@ class CustomerController extends Controller
             ->paginate(25)->withQueryString();
 
         return view('customers.index', [
-            'tab' => $tab,
+            'tab' => 'customers',
             'customers' => $customers,
             'q' => $q,
             'status' => $status,
@@ -68,7 +67,7 @@ class CustomerController extends Controller
 
     public function create()
     {
-        return view('customers.form', $this->formData(new Customer(['status' => 'active', 'type' => 'customer'])));
+        return view('customers.form', $this->formData(new Customer(['status' => 'active', 'type' => Customer::SALESMAN])));
     }
 
     public function store(Request $request)
@@ -155,7 +154,7 @@ class CustomerController extends Controller
             $cell = fn (string $key) => Csv::unsafe($record[$key] ?? '') ?: null;
             $row = [
                 'name' => $cell('name'),
-                'type' => mb_strtolower($cell('type') ?? 'customer'),
+                'type' => Customer::SALESMAN, // everyone on this list is a salesman (client's rule)
                 'phone' => $cell('phone'),
                 'email' => $cell('email'),
                 'address' => $cell('address'),
@@ -213,7 +212,7 @@ class CustomerController extends Controller
 
         ActivityLogger::log('create', 'Customers', "Imported {$added} customer(s) from CSV, skipped {$skipped} already on file");
 
-        return redirect()->route('customers.index', ['tab' => 'all'])
+        return redirect()->route('customers.index')
             ->with('success', "Imported {$added} customer(s).".($skipped ? " Skipped {$skipped} already on file." : ''));
     }
 
@@ -229,9 +228,6 @@ class CustomerController extends Controller
     {
         return [
             'customer' => $customer,
-            'groups' => CustomerGroup::orderBy('name')->get(),
-            'fields' => CustomerField::orderBy('id')->get(),
-            'salesmen' => Customer::where('type', Customer::SALESMAN)->orderBy('name')->get(),
         ];
     }
 
@@ -239,7 +235,7 @@ class CustomerController extends Controller
     {
         $rules = [
             'name' => ['required', 'string', 'max:150'],
-            'type' => ['required', Rule::in(array_keys(Customer::TYPES))],
+            'type' => ['nullable', Rule::in(array_keys(Customer::TYPES))],
             'phone' => ['nullable', new NigerianPhone],
             'email' => ['nullable', 'email', 'max:191'],
             'address' => ['nullable', 'string', 'max:500'],
@@ -263,7 +259,8 @@ class CustomerController extends Controller
 
     private function validated(Request $request, ?Customer $editing): array
     {
-        $fields = CustomerField::orderBy('id')->get();
+        // The form stops at Address (client's rule). What it does not send is left as it was.
+        $fields = $request->has('custom') ? CustomerField::orderBy('id')->get() : collect();
         $v = $request->validate($this->rules($fields) + [
             'group_id' => ['nullable', 'integer', Rule::exists('customer_groups', 'id')->where('business_id', $request->user()->business_id)],
             'price_group' => ['nullable', Rule::in(array_keys(Customer::PRICE_GROUPS))],
@@ -273,14 +270,15 @@ class CustomerController extends Controller
 
         return [
             'name' => $v['name'],
-            'type' => $v['type'],
+            'type' => $type = $v['type'] ?? $editing?->type ?? Customer::SALESMAN,
             'phone' => NigerianPhone::normalize($v['phone'] ?? null),
             'email' => $v['email'] ?? null,
             'address' => $v['address'] ?? null,
-            'group_id' => $v['group_id'] ?? null,
+            'group_id' => $request->has('group_id') ? ($v['group_id'] ?? null) : $editing?->group_id,
             'price_group' => $v['price_group'] ?? $editing?->price_group ?? 'wholesale',
             // A salesman does not serve under another one.
-            'salesman_id' => $v['type'] === Customer::SALESMAN ? null : ($v['salesman_id'] ?? null),
+            'salesman_id' => $type === Customer::SALESMAN ? null
+                : ($request->has('salesman_id') ? ($v['salesman_id'] ?? null) : $editing?->salesman_id),
             // array_replace keeps values of fields that have since been removed.
             'custom' => array_replace($editing?->custom ?? [], $this->customValues($fields, $v['custom'] ?? [])),
         ];
