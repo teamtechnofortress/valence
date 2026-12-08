@@ -3,7 +3,7 @@
   'use strict';
   var T = window.TILL;
   var $ = function (id) { return document.getElementById(id); };
-  var cart = [], tab = 'product', picked = null, token = T.token, busy = false;
+  var cart = [], tab = 'product', picked = null, token = T.token, busy = false, savedId = null;
 
   // ---- money and maths (integer kobo, same rounding as the server) ----
   function money(k) {
@@ -18,6 +18,8 @@
   function milli(v) { var n = Number(clean(v)); return isFinite(n) ? Math.round(n * 1000) : 0; }
   function divRound(a, b) { return Math.floor((2 * a + b) / (2 * b)); }
   function lineTotal(l) { return Math.floor((l.price * milli(l.qty) + 500) / 1000); }
+  // Quantities added up: 10 packs and 25 packs are 35 items.
+  function itemCount() { return cart.reduce(function (s, l) { return s + milli(l.qty); }, 0) / 1000; }
   function totals() {
     var sub = cart.reduce(function (s, l) { return s + lineTotal(l); }, 0);
     var v = $('discount').value, disc = $('discount-type').value === 'percent'
@@ -81,6 +83,8 @@
   }
 
   // ---- add to cart ----
+  // "Single Bottle", but a product counted in Cases is just "Cases".
+  function single(unit) { return unit === 'Cases' ? unit : 'Single' + (unit ? ' ' + unit : ''); }
   function addLine(p, variant, tier, qty) {
     var key = [p.type, p.id, variant ? variant.id : '', tier ? tier.id : ''].join(':');
     var line = cart.find(function (l) { return l.key === key; });
@@ -90,7 +94,7 @@
       var list = tier ? tier.price : variant ? variant.price : p.price;
       cart.push({ key: key, type: p.type, id: p.id, variant_id: variant ? variant.id : null, bulk_id: tier ? tier.id : null,
         name: p.name + (variant ? ' (' + variant.label + ')' : ''),
-        detail: tier ? tier.unit + ' of ' + tier.per : (p.type === 'service' ? 'Service' : 'Single ' + p.unit),
+        detail: tier ? tier.unit + ' of ' + tier.per : (p.type === 'service' ? 'Service' : single(p.unit)),
         list: list, price: list, priceText: null, qty: String(qty),
         isCase: !!tier || T.caseUnits.indexOf(p.unit) > -1 });
     }
@@ -105,7 +109,7 @@
     if (variantId) v.value = variantId;
     $('m-variant-wrap').hidden = !(p.variants || []).length;
     var u = $('m-unit'); u.innerHTML = '';
-    u.appendChild(option('', 'Single' + (p.unit ? ' ' + p.unit : '')));
+    u.appendChild(option('', single(p.unit)));
     (p.bulk || []).forEach(function (t) { u.appendChild(option(t.id, t.unit + ' of ' + t.per + ' — ' + money(t.price))); });
     $('m-unit-wrap').hidden = !(p.bulk || []).length;
     $('m-qty').value = '1';
@@ -168,14 +172,19 @@
   }
   function renderTotals() {
     var t = totals();
+    $('t-items').textContent = itemCount();
     $('t-sub').textContent = money(t.sub);
     $('t-disc').textContent = money(-t.disc);
     $('t-taxlabel').textContent = (T.tax.name || 'Tax') + ' ' + Number(T.tax.rate) + '%' + (T.tax.mode === 'inclusive' ? ' (included)' : '');
     $('t-tax').textContent = money(t.tax);
+    $('t-taxlabel').hidden = $('t-tax').hidden = !Number(T.tax.rate);
     $('t-total').textContent = money(t.total);
     renderDiscountHelp(t);
     renderBalance(t);
     $('complete').disabled = !cart.length || !T.canComplete || busy;
+    $('save').disabled = $('preview').disabled = !cart.length || busy;
+    $('empty').disabled = (!cart.length && !savedId) || busy;
+    $('loaded').hidden = !savedId;
   }
 
   // The highest discount for this cart and buyer. The server checks it again.
@@ -272,9 +281,9 @@
   }
 
   // ---- server ----
-  function post(url, body) {
+  function post(url, body, method) {
     return fetch(url, {
-      method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+      method: method || 'POST', credentials: 'same-origin', body: method === 'GET' ? undefined : JSON.stringify(body),
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }
     }).then(function (res) {
@@ -286,16 +295,115 @@
       });
     });
   }
+  function items() {
+    return cart.map(function (l) {
+      return { type: l.type, id: l.id, variant_id: l.variant_id, bulk_id: l.bulk_id, qty: l.qty,
+        price: l.priceText !== null ? l.priceText : null };
+    });
+  }
+
+  // ---- save, load, preview, delete ----
+  function reset() {
+    cart = []; savedId = null;
+    ['discount', 'note', 'paid', 'code', 'customer-search'].forEach(function (id) { $(id).value = ''; });
+    $('buyer-type').value = 'customer'; $('owing').checked = false; $('method').selectedIndex = 0;
+    $('split-rows').innerHTML = '';
+    showError(''); renderCustomers(''); renderCart(); syncPayment();
+  }
+  function showCount(n) { $('saved-count').textContent = n ? '(' + n + ')' : ''; }
+  function save() {
+    if (busy || !cart.length) return;
+    busy = true; showError(''); renderTotals();
+    post(T.urls.saved, { saved_id: savedId, items: items(), customer_id: $('customer').value || null,
+      discount_type: $('discount-type').value, discount_value: $('discount').value, note: $('note').value
+    }).then(function (res) {
+      busy = false; reset(); showCount(res.waiting); status('Sale saved');
+    }).catch(function (e) {
+      busy = false; showError(e.message); renderTotals();
+    });
+  }
+  // A saved line becomes a cart line at today's price, unless a price was typed for it.
+  function rebuild(item) {
+    var p = (item.type === 'service' ? T.services : T.products).find(function (x) { return x.id === Number(item.id); });
+    if (!p) return null;
+    var variant = (p.variants || []).find(function (x) { return x.id === Number(item.variant_id); }) || null;
+    var tier = (p.bulk || []).find(function (x) { return x.id === Number(item.bulk_id); }) || null;
+    if (((p.variants || []).length && !variant) || (item.bulk_id && !tier)) return null;
+    cart = [];
+    addLine(p, variant, tier, item.qty);
+    var line = cart[0];
+    if (item.price !== null && item.price !== undefined) { line.priceText = String(item.price); line.price = kobo(item.price); }
+    return line;
+  }
+  function loadSaved(saved) {
+    if (cart.length && saved.id !== savedId && !window.confirm('Replace the cart on screen with this saved sale?')) return;
+    var before = cart, lines = saved.cart.items.map(rebuild);
+    if (lines.indexOf(null) > -1) {
+      cart = before; renderCart(); $('saved-modal').hidden = true;
+      return showError('An item in that saved sale is not on this screen. Reload the page and load it again.');
+    }
+    reset();
+    cart = lines; savedId = saved.id;
+    var c = saved.customer;
+    if (c) {
+      if (!T.customers.some(function (x) { return x.id === c.id; })) T.customers.push(c);
+      $('buyer-type').value = c.type;
+      renderCustomers(c.id);
+    }
+    $('discount-type').value = saved.cart.discount_type || 'percent';
+    $('discount').value = saved.cart.discount_value || '';
+    $('note').value = saved.cart.note || '';
+    $('saved-modal').hidden = true;
+    renderCart(); syncPayment();
+  }
+  function openSaved() {
+    var box = $('saved-list');
+    box.innerHTML = '';
+    box.appendChild(el('p', { class: 'muted', text: 'Loading…' }));
+    $('saved-modal').hidden = false;
+    post(T.urls.saved, null, 'GET').then(function (list) {
+      box.innerHTML = '';
+      showCount(list.length);
+      if (!list.length) box.appendChild(el('p', { class: 'muted', text: 'No saved sales.' }));
+      list.forEach(function (s) {
+        box.appendChild(el('div', { class: 'saved-row' }, [
+          el('div', {}, [el('b', { text: (s.customer ? s.customer.name : 'Walk-in Customer') + ' · ' + money(s.total) }),
+            el('div', { class: 'muted small', text: 'Saved by ' + s.by + ' · ' + s.at })]),
+          el('button', { type: 'button', class: 'btn sm primary', text: 'Load', onclick: function () { loadSaved(s); } })
+        ]));
+      });
+    }).catch(function (e) { box.innerHTML = ''; box.appendChild(el('p', { class: 'err', text: e.message })); });
+  }
+  function preview() {
+    var t = totals(), box = $('preview-body'), b = buyer();
+    var row = function (label, value, extra) {
+      box.appendChild(el('div', { class: 'saved-row' + (extra || '') }, [el('div', { text: label }), el('b', { text: value })]));
+    };
+    box.innerHTML = '';
+    $('p-who').textContent = b ? b.name : 'Walk-in Customer';
+    cart.forEach(function (l) { row(l.name + ' — ' + l.detail + ' · ' + l.qty + ' × ' + money(l.price), money(lineTotal(l))); });
+    row('Total items', itemCount());
+    row('Subtotal', money(t.sub));
+    if (t.disc) row('Discount', money(-t.disc));
+    if (t.tax) row(T.tax.name || 'Tax', money(t.tax));
+    row('Total', money(t.total), ' total');
+    $('preview-modal').hidden = false;
+  }
+  function deleteCart() {
+    if (busy || !window.confirm(savedId ? 'Delete this saved sale for good?' : 'Delete everything in the cart?')) return;
+    if (!savedId) return reset();
+    post(T.urls.saved + '/' + savedId, {}, 'DELETE').then(function (res) { reset(); showCount(res.waiting); })
+      .catch(function (e) { showError(e.message); });
+  }
+
   function complete() {
     if (busy || !cart.length) return;
     if ($('buyer-type').value === 'salesman' && !$('customer').value) return showError('Choose the salesman, or change “Sell to” back to Customer.');
     var t = totals(), m = $('method').value;
     var body = {
       token: token,
-      items: cart.map(function (l) {
-        return { type: l.type, id: l.id, variant_id: l.variant_id, bulk_id: l.bulk_id, qty: l.qty,
-          price: l.priceText !== null ? l.priceText : null };
-      }),
+      saved_id: savedId,
+      items: items(),
       expected_total: t.total,
       customer_id: $('customer').value || null,
       use_store_credit: $('store-credit').checked,
@@ -325,6 +433,10 @@
   T.tenders.forEach(function (m) { $('deposit-method').appendChild(option(m, m)); });
   $('customer-new').hidden = !T.canAddCustomer;
   $('backdate-wrap').hidden = !T.canBackdate;
+  // Someone who does not take payment only builds the cart and saves it.
+  $('pay').hidden = $('complete').hidden = !T.canComplete;
+  $('save-note').hidden = T.canComplete;
+  showCount(T.savedCount);
   $('sale-date').max = T.today; $('sale-date').value = T.today;
 
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -351,7 +463,13 @@
     closeModal();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
-  $('empty').addEventListener('click', function () { cart = []; showError(''); renderCart(); });
+  $('empty').addEventListener('click', deleteCart);
+  $('save').addEventListener('click', save);
+  $('load').addEventListener('click', openSaved);
+  $('preview').addEventListener('click', preview);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+    b.addEventListener('click', function () { $(b.dataset.close).hidden = true; });
+  });
   $('discount').addEventListener('input', renderTotals);
   $('discount-type').addEventListener('change', renderTotals);
   $('paid').addEventListener('input', renderTotals);

@@ -108,7 +108,7 @@ class ExpenseController extends Controller
             'expense' => $expense,
             'today' => $this->expenses->today($request->user()->business_id),
             'token' => (string) Str::uuid(),
-            'methods' => array_values(array_unique(array_filter([...app(Checkout::class)->tenders($request->user()->business_id), $expense->method]))),
+            'methods' => array_values(array_unique(array_filter([...app(Checkout::class)->payOutMethods($request->user()->business_id), $expense->method]))),
         ]);
     }
 

@@ -1,7 +1,7 @@
 @extends('layouts.app')
-@section('title', $customer->exists ? 'Edit Customer' : 'Add Customer')
+@section('title', $customer->exists ? 'Edit Salesman' : 'Add Salesman')
 @section('content')
-<div class="page-head"><h1>{{ $customer->exists ? 'Edit '.$customer->name : 'Add Customer' }}</h1>
+<div class="page-head"><h1>{{ $customer->exists ? 'Edit '.$customer->name : 'Add Salesman' }}</h1>
   <a class="btn" href="{{ $customer->exists ? route('customers.show', $customer) : route('customers.index') }}">Back</a></div>
 <form class="card" style="max-width:620px" method="POST" action="{{ $customer->exists ? route('customers.update', $customer) : route('customers.store') }}">
   @csrf @if($customer->exists) @method('PUT') @endif
@@ -47,6 +47,6 @@
     @endforeach
   @endif
 
-  <div class="actions"><button class="btn primary">{{ $customer->exists ? 'Save' : 'Add Customer' }}</button></div>
+  <div class="actions"><button class="btn primary">{{ $customer->exists ? 'Save' : 'Add Salesman' }}</button></div>
 </form>
 @endsection

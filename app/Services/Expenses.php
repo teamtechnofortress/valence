@@ -107,7 +107,7 @@ class Expenses
         $monthFirst = $this->settings->get($user->business_id, 'date_format') === 'MM/DD/YYYY';
         $today = $this->today($user->business_id);
         $categories = array_combine(array_map('mb_strtolower', Expense::CATEGORIES), Expense::CATEGORIES);
-        $tenders = $this->checkout->tenders($user->business_id);
+        $tenders = $this->checkout->payOutMethods($user->business_id);
         $methods = array_combine(array_map('mb_strtolower', $tenders), $tenders);
         $rows = $problems = [];
 
@@ -210,7 +210,7 @@ class Expenses
         }
 
         $method = $data['method'] ?? null;
-        if (! $method || ($method !== $current && ! in_array($method, $this->checkout->tenders($user->business_id), true))) {
+        if (! $method || ($method !== $current && ! in_array($method, $this->checkout->payOutMethods($user->business_id), true))) {
             $this->fail('method', 'Choose how it was paid.');
         }
 

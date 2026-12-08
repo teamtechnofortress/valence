@@ -128,7 +128,7 @@ class DashboardTodayTest extends TestCase
         $this->assertSame(0, $this->cards()['sent_back']['value']);
         $send(['sent_back_on' => '2026-12-13'])->assertSessionHasErrors('sent_back_on');
         $send(['sent_back_on' => '2026-12-16'])->assertSessionHasErrors('sent_back_on');
-        $send([], $this->addMember($this->owner, 'Cashier'))->assertForbidden();
+        $send([], $this->addMember($this->owner, 'Accountant'))->assertForbidden();
         $send(['supplier_id' => Supplier::create(['business_id' => $this->registerBusiness()->business_id, 'name' => 'Theirs'])->id])
             ->assertSessionHasErrors('supplier_id');
 
@@ -151,7 +151,7 @@ class DashboardTodayTest extends TestCase
         $this->onCredit($this->person('Mama Nkechi'), 2);
 
         $this->assertNotEmpty($this->cards($this->addMember($this->owner, 'Manager')));
-        foreach (['Cashier', 'Store Keeper', 'Staff'] as $role) {
+        foreach (['Accountant', 'Store Keeper', 'Staff'] as $role) {
             $this->assertSame([], $this->cards($this->addMember($this->owner, $role)), $role);
         }
         $other = $this->cards($this->registerBusiness());

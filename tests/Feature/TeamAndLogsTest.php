@@ -40,7 +40,7 @@ class TeamAndLogsTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'Africa/Lagos'));
         $this->owner = $this->registerBusiness();
-        $this->cashier = $this->addMember($this->owner, 'Cashier');
+        $this->cashier = $this->addMember($this->owner, 'Accountant');
         $this->manager = $this->addMember($this->owner, 'Manager');
         $this->keeper = $this->addMember($this->owner, 'Store Keeper');
         $bid = $this->owner->business_id;
@@ -101,7 +101,7 @@ class TeamAndLogsTest extends TestCase
             $this->post("/stock-adjustments/{$count->id}/approve")->assertSessionHasNoErrors();
         }
         $this->put('/settings/sales_pos', ['display_mode' => 'grid', 'enabled_payment_methods' => ['Cash']])->assertSessionHasNoErrors();
-        $this->put('/roles/'.$this->role($this->owner, 'Cashier')->id, ['permissions' => ['sales.create', 'sales.complete', 'sales.view']])->assertSessionHasNoErrors();
+        $this->put('/roles/'.$this->role($this->owner, 'Accountant')->id, ['permissions' => ['sales.create', 'sales.complete', 'sales.view']])->assertSessionHasNoErrors();
     }
 
     public function test_the_log_captures_everything_on_the_list(): void
@@ -243,7 +243,7 @@ class TeamAndLogsTest extends TestCase
         $chidi = User::where('email', 'chidi@example.test')->firstOrFail();
         $this->put("/users/{$chidi->id}", ['name' => 'Chidi Okafor', 'email' => 'chidi@example.test', 'password' => 'another-password',
             'status' => 'inactive', 'role_id' => $this->keeper->role_id])->assertSessionHasNoErrors();
-        $this->assertSame('Updated team member Chidi Okafor (role Cashier → Store Keeper, status active → inactive, password changed)', $this->entry('Team', 'update')->description);
+        $this->assertSame('Updated team member Chidi Okafor (role Accountant → Store Keeper, status active → inactive, password changed)', $this->entry('Team', 'update')->description);
         $this->assertStringNotContainsString('another-password', ActivityLog::withoutGlobalScope('business')->pluck('description')->implode(' '));
 
         $this->delete("/users/{$chidi->id}")->assertSessionHasNoErrors();
@@ -327,8 +327,8 @@ class TeamAndLogsTest extends TestCase
     {
         $roles = $this->signedIn($this->owner)->get('/roles')->assertOk()->assertSee('New Role')->viewData('roles')->keyBy('name');
 
-        $this->assertSame(1, $roles['Cashier']->users_count);
-        $this->assertSame(12, $roles['Cashier']->permissionCount());
+        $this->assertSame(1, $roles['Accountant']->users_count);
+        $this->assertSame(12, $roles['Accountant']->permissionCount());
         $this->assertSame(0, $roles['Staff']->users_count);
         $this->assertSame(8, $roles['Staff']->permissionCount());
     }

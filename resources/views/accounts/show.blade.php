@@ -4,7 +4,6 @@
 @php
   $me = auth()->user();
   $qty = fn ($q) => rtrim(rtrim(number_format((float) $q, 3, '.', ''), '0'), '.');
-  $label = fn ($method) => $method === 'Card' ? 'POS machine' : $method;
 @endphp
 <div class="page-head">
   <h1>{{ $driver->name }} <span class="muted small">{{ $driver->vehicle }}</span></h1>
@@ -17,7 +16,7 @@
 <div class="card"><h2>{{ $isToday ? 'Today' : fmt_date($date.' 12:00') }}</h2><table><tbody>
   <tr><td>Delivered</td><td class="right">{{ money($supplied) }}</td></tr>
   <tr><td>Sent back</td><td class="right">{{ money($returned) }}</td></tr>
-  @foreach($methods as $method => $sum)<tr><td>Received by {{ $label($method) }}</td><td class="right">{{ money($sum) }}</td></tr>@endforeach
+  @foreach($methods as $method => $sum)<tr><td>Received by {{ $method }}</td><td class="right">{{ money($sum) }}</td></tr>@endforeach
   <tr><td><b>Money received</b></td><td class="right"><b data-figure="received">{{ money($received) }}</b></td></tr>
   <tr><td>Unpaid on {{ $driver->name }} now</td><td class="right"><b data-figure="owed">{{ money($owed) }}</b></td></tr>
 </tbody></table></div>
@@ -29,14 +28,14 @@
   @else
   <form method="POST" action="{{ route('accounts.money', $driver) }}">@csrf
     <input type="hidden" name="token" value="{{ $token }}">
-    <table class="money-in"><thead><tr><th>Customer</th><th class="right">Owed</th>@foreach($tenders as $t)<th>{{ $label($t) }}</th>@endforeach</tr></thead><tbody>
+    <table class="money-in"><thead><tr><th>Customer</th><th class="right">Owed</th>@foreach($tenders as $t)<th>{{ $t }}</th>@endforeach</tr></thead><tbody>
       @foreach($unpaid as $c)
         <tr><td><b>{{ $c->customer->name }}</b>
             <div class="muted small">@if($me->hasPermission('credits.view'))<a href="{{ route('credits.show', $c) }}">{{ $c->reference() }}</a>@else{{ $c->reference() }}@endif
               · {{ $c->sale->delivery?->isDelivered() ? 'unpaid at delivery' : 'not yet marked delivered' }}</div></td>
           <td class="right">{{ money($c->outstanding()) }}</td>
           @foreach($tenders as $t)
-            <td><input type="text" inputmode="decimal" name="money[{{ $c->id }}][{{ $t }}]" value="{{ old("money.{$c->id}.{$t}") }}" aria-label="{{ $label($t) }} from {{ $c->customer->name }}" autocomplete="off"></td>
+            <td><input type="text" inputmode="decimal" name="money[{{ $c->id }}][{{ $t }}]" value="{{ old("money.{$c->id}.{$t}") }}" aria-label="{{ $t }} from {{ $c->customer->name }}" autocomplete="off"></td>
           @endforeach</tr>
       @endforeach
     </tbody></table>
@@ -56,7 +55,7 @@
     @forelse($payments as $p)
       <tr><td>{{ fmt_datetime($p->paid_at) }}</td><td>{{ $p->credit->customer->name }}</td>
         <td>@if($me->hasPermission('credits.view'))<a href="{{ route('credits.show', $p->credit) }}">{{ $p->credit->reference() }}</a>@else{{ $p->credit->reference() }}@endif</td>
-        <td>{{ $label($p->method) }}</td><td>{{ $p->user->name }}</td><td class="right">{{ money($p->amount) }}</td></tr>
+        <td>{{ $p->method }}</td><td>{{ $p->user->name }}</td><td class="right">{{ money($p->amount) }}</td></tr>
     @empty<tr><td colspan="6" class="muted">Nothing received on this day.</td></tr>@endforelse
   </tbody></table>
 </div>

@@ -134,9 +134,9 @@ class StockControlTest extends TestCase
         $this->tally(['malt' => '90'], $this->owner)->assertSessionHasNoErrors();
         $this->assertSame('pending', $this->latest()->status);
 
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->tally(['water' => '40'], $cashier)->assertForbidden(); // not by default
-        $this->role($this->owner, 'Cashier')->syncPermissions(['stock_adjustments.create']);
+        $this->role($this->owner, 'Accountant')->syncPermissions(['stock_adjustments.create']);
         $this->tally(['water' => '40'], $cashier->fresh())->assertSessionHasNoErrors();
         $this->assertSame('pending', $this->latest()->status);
         $this->assertSame([100.0, 50.0], [$this->stock(), $this->stock($this->water)]);
@@ -261,7 +261,7 @@ class StockControlTest extends TestCase
         $this->tally(['malt' => '94']);
         $count = $this->latest();
 
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->signedIn($cashier)->get('/stock-reconciliation/create')->assertForbidden();
         $this->get('/stock-adjustments')->assertForbidden();
         $this->get('/damaged-stock')->assertForbidden();

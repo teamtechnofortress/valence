@@ -197,7 +197,7 @@ class SuppliesTest extends TestCase
     {
         $order = $this->order();
         $keeper = $this->addMember($this->owner, 'Store Keeper');
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
 
         $this->flushSession();
         $this->signedIn($keeper);

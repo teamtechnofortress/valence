@@ -88,13 +88,13 @@ class ReportsTest extends TestCase
             ['token' => (string) Str::uuid(), 'amount' => '3000', 'method' => 'Bank Transfer'])->assertSessionHasNoErrors();
         $this->sell(['items' => [['type' => 'product', 'id' => $this->water->id, 'qty' => '10']], 'method' => 'Split Payment', // C: split, discounted
             'discount_type' => 'amount', 'discount_value' => '100', 'expected_total' => 150500,
-            'payments' => [['method' => 'Card', 'amount' => '1000'], ['method' => 'Cash', 'amount' => '505']]]);
+            'payments' => [['method' => 'UBA', 'amount' => '1000'], ['method' => 'Cash', 'amount' => '505']]]);
         $d = $this->sell();                                                                                  // D: refunded
         $this->post("/sales/{$d->id}/refund", ['method' => 'Cash', 'reason' => 'Changed mind', 'confirm' => '1'])->assertSessionHasNoErrors();
         $e = $this->sell(['customer_id' => $this->buyer->id, 'method' => 'Credit Sale', 'amount_paid' => '0']); // E: cancelled unpaid
         $this->giveBack($e, '1');
         $this->sell(['sale_date' => '2026-11-20']);                                                          // F: last month
-        $g = $this->sell(['method' => 'Card'], 2);                                                           // G: paid, 1 crate back in cash
+        $g = $this->sell(['method' => 'UBA'], 2);                                                           // G: paid, 1 crate back in cash
         $this->giveBack($g, '1');
 
         // A debt that is not a sale, part paid today.
@@ -139,7 +139,7 @@ class ReportsTest extends TestCase
         $this->assertSame($cards['Total sales (gross)'] - $cards['Refunds and returns'], $cards['Net sales (cash received)'] + $cards['Credit outstanding']);
 
         $methods = $this->table($url, 'Payment method breakdown');
-        $this->assertSame([['Card', 1927500, 2], ['Cash', 1464250, 4], ['Bank Transfer', 300000, 1]], $methods['rows']);
+        $this->assertSame([['UBA', 1927500, 2], ['Cash', 1464250, 4], ['Bank Transfer', 300000, 1]], $methods['rows']);
         $this->assertSame($cards['Net sales (cash received)'], $methods['foot'][1]);
 
         $top = $this->table($url, 'Top selling products');
@@ -160,7 +160,7 @@ class ReportsTest extends TestCase
         $this->assertSame(1, $this->cards($url.'&status=partial')['Total transactions']);
         $this->assertSame(3, $this->cards($url.'&status=paid')['Total transactions']);
         $this->assertSame(0, $this->cards($url.'&status=unpaid')['Total transactions']);
-        $this->assertSame(2, $this->cards($url.'&method=Card')['Total transactions']);
+        $this->assertSame(2, $this->cards($url.'&method=UBA')['Total transactions']);
         $this->assertSame(1, $this->cards($url.'&method=Credit+Sale')['Total transactions']);
     }
 
@@ -323,7 +323,7 @@ class ReportsTest extends TestCase
         $this->signedIn($this->addMember($this->owner, 'Manager'));
         $this->assertSame(540000, $this->cards('/reports/financial'.self::DECEMBER)['Net profit']);
 
-        foreach (['Cashier', 'Store Keeper', 'Staff'] as $role) {
+        foreach (['Accountant', 'Store Keeper', 'Staff'] as $role) {
             $this->flushSession();
             $this->signedIn($this->addMember($this->owner, $role));
             foreach (['/reports', '/reports/sales', '/reports/daily/pdf', '/reports/financial/excel'] as $url) {

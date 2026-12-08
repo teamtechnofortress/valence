@@ -41,6 +41,12 @@ class Checkout
         return array_values(array_diff($this->methods($businessId), [self::SPLIT, self::CREDIT]));
     }
 
+    /** For paying suppliers and expenses, which may also be by cheque (client's rule). */
+    public function payOutMethods(int $businessId): array
+    {
+        return array_values(array_unique([...$this->tenders($businessId), 'Cheque']));
+    }
+
     /** Everything offered in the payment selector. */
     public function methods(int $businessId): array
     {
@@ -62,11 +68,11 @@ class Checkout
     }
 
     /** What these items would cost today, without selling anything (draft invoices). */
-    public function quote(User $user, array $items, mixed $percent = null, ?int $customerId = null): array
+    public function quote(User $user, array $items, mixed $percent = null, ?int $customerId = null, string $type = 'percent'): array
     {
         $lines = array_map(fn ($item) => $this->line($user, $item), array_values($items));
         $subtotal = array_sum(array_column($lines, 'line_total'));
-        $discount = $this->discount($user, $subtotal, 'percent', $percent, $lines, $customerId ? Customer::find($customerId) : null);
+        $discount = $this->discount($user, $subtotal, $type, $percent, $lines, $customerId ? Customer::find($customerId) : null);
         $tax = $this->taxFor($user->business_id);
         $sum = TaxCalculator::compute($subtotal - $discount, $tax['rate'], $tax['mode']);
 

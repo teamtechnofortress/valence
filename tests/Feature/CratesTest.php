@@ -243,7 +243,7 @@ class CratesTest extends TestCase
     public function test_roles_and_businesses_are_kept_apart(): void
     {
         $this->sell('5');
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $keeper = $this->addMember($this->owner, 'Store Keeper');
 
         $this->signedIn($cashier)->get('/crates')->assertForbidden();
@@ -300,6 +300,6 @@ class CratesTest extends TestCase
             'cost' => '1000', 'selling_price' => '1500', 'stock' => '50', 'crate_type_id' => $this->glass->id])->assertSessionHasNoErrors();
         $this->assertSame($this->glass->id, (int) Product::withoutGlobalScope('business')->findOrFail($loose->id)->crate_type_id);
 
-        $this->signedIn($this->addMember($this->owner, 'Cashier'))->post('/settings-crates', ['name' => 'Sneaky'])->assertForbidden();
+        $this->signedIn($this->addMember($this->owner, 'Accountant'))->post('/settings-crates', ['name' => 'Sneaky'])->assertForbidden();
     }
 }

@@ -8,7 +8,7 @@
     @can('customers.edit')
       <a class="btn" href="{{ route('customers.edit', $customer) }}">Edit</a>
       <form method="POST" action="{{ route('customers.block', $customer) }}"
-            onsubmit="return confirm('{{ $customer->isBlocked() ? 'Unblock this customer?' : 'Block this customer? They will not be able to buy on credit.' }}')">@csrf
+            onsubmit="return confirm('{{ $customer->isBlocked() ? 'Unblock this salesman?' : 'Block this salesman? They will not be able to buy on credit.' }}')">@csrf
         <input type="hidden" name="blocked" value="{{ $customer->isBlocked() ? 0 : 1 }}">
         <button class="btn {{ $customer->isBlocked() ? '' : 'danger' }}">{{ $customer->isBlocked() ? 'Unblock' : 'Block' }}</button>
       </form>
@@ -21,7 +21,7 @@
 <div class="grid g2">
   <div class="card"><h2>Details</h2>
     <table><tbody>
-      <tr><td class="muted">Customer ID</td><td>{{ $customer->code }}</td></tr>
+      <tr><td class="muted">Salesman ID</td><td>{{ $customer->code }}</td></tr>
       <tr><td class="muted">Type</td><td>{{ \App\Models\Customer::TYPES[$customer->type] }}</td></tr>
       <tr><td class="muted">Status</td><td>@include('customers._status', ['owes' => $outstanding > 0])</td></tr>
       <tr><td class="muted">Phone</td><td>{{ $customer->phone ?? '—' }}</td></tr>

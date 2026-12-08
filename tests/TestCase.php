@@ -19,6 +19,8 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Sales carry no VAT by default; the tests keep it on so the tax arithmetic stays covered.
+        config(['wholesale.defaults.tax_active' => true]);
     }
 
     /** Register a new business (Free plan) and return its Owner. */

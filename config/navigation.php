@@ -6,13 +6,14 @@
 | 'phase' => null means the module is built; otherwise the route
 | renders a permission-gated "planned" page until that phase ships.
 | Excluded features (spec Section 18) are intentionally absent.
+| Brands and Services are left off at the client's request.
 */
 return [
     ['section' => null, 'items' => [
         ['label' => 'Dashboard', 'route' => 'dashboard', 'uri' => '/dashboard', 'permission' => 'dashboard.view', 'icon' => '▦', 'phase' => null],
     ]],
     ['section' => 'SALES', 'items' => [
-        ['label' => 'New Sale (POS)', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],
+        ['label' => 'New Sale', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],
         ['label' => 'Sales History', 'route' => 'sales.index', 'uri' => '/sales', 'permission' => 'sales.view', 'icon' => '≡', 'phase' => null],
         ['label' => 'Returns & Cancellations', 'route' => 'sales.returns', 'uri' => '/sales/returns', 'permission' => 'returns.view', 'icon' => '↩', 'phase' => null],
         ['label' => 'Credit Sales & Debts', 'route' => 'credits.index', 'uri' => '/credits', 'permission' => 'credits.view', 'icon' => '₦', 'phase' => null],
@@ -23,8 +24,6 @@ return [
     ['section' => 'INVENTORY', 'items' => [
         ['label' => 'Products', 'route' => 'products.index', 'uri' => '/products', 'permission' => 'products.view', 'icon' => '▥', 'phase' => null],
         ['label' => 'Categories', 'route' => 'categories.manage', 'uri' => '/categories/manage', 'permission' => 'categories.view', 'icon' => '◫', 'phase' => null],
-        ['label' => 'Brands', 'route' => 'brands.manage', 'uri' => '/brands/manage', 'permission' => 'brands.view', 'icon' => '◪', 'phase' => null],
-        ['label' => 'Services', 'route' => 'services.index', 'uri' => '/services', 'permission' => 'services.view', 'icon' => '✦', 'phase' => null],
         ['label' => 'Stock Count', 'route' => 'stock.reconcile', 'uri' => '/stock-reconciliation/create', 'permission' => 'stock_adjustments.create', 'icon' => '✓', 'phase' => null],
         ['label' => 'Stock Adjustments', 'route' => 'stock.adjustments', 'uri' => '/stock-adjustments', 'permission' => 'stock_adjustments.view', 'icon' => '⇄', 'phase' => null],
         ['label' => 'Damaged Stock', 'route' => 'damaged.index', 'uri' => '/damaged-stock', 'permission' => 'stock_adjustments.view', 'icon' => '✕', 'phase' => null],
@@ -38,7 +37,7 @@ return [
         ['label' => 'Suppliers', 'route' => 'suppliers.index', 'uri' => '/suppliers', 'permission' => 'suppliers.view', 'icon' => '☺', 'phase' => null],
     ]],
     ['section' => 'MANAGEMENT / REPORTS', 'items' => [
-        ['label' => 'Customers', 'route' => 'customers.index', 'uri' => '/customers', 'permission' => 'customers.view', 'icon' => '☻', 'phase' => null],
+        ['label' => 'Salesmen', 'route' => 'customers.index', 'uri' => '/customers', 'permission' => 'customers.view', 'icon' => '☻', 'phase' => null],
         ['label' => 'Expenses', 'route' => 'expenses.index', 'uri' => '/expenses', 'permission' => 'expenses.view', 'icon' => '⎘', 'phase' => null],
         ['label' => 'Reports', 'route' => 'reports.index', 'uri' => '/reports', 'permission' => 'reports.view', 'icon' => '▨', 'phase' => null],
     ]],

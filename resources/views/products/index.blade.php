@@ -32,7 +32,7 @@
         <td><b>{{ $p->name }}</b>
           @if($p->has_variants)<span class="badge plan">{{ $p->variants_count }} variants</span>@endif
           @if($p->status !== 'active')<span class="badge off">Inactive</span>@endif
-          <div class="muted small">{{ $p->brand?->name }}{{ $p->barcode ? ' · '.$p->barcode : '' }}</div></td>
+          <div class="muted small">{{ $p->barcode }}</div></td>
         <td class="small">{{ $p->sku }}</td>
         <td>{{ $p->category?->name ?? '—' }}</td>
         <td>{{ $p->displayStock() }} {{ $p->unit }}</td>

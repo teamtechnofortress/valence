@@ -70,7 +70,7 @@ class PurchaseController extends Controller
             'choices' => $this->purchases->choices($bid),
             'rows' => array_values((array) old('items', [['what' => '', 'qty' => '', 'cost' => '']])),
             'today' => $today,
-            'tenders' => $this->checkout->tenders($bid),
+            'tenders' => $this->checkout->payOutMethods($bid),
             'trackExpiry' => (bool) $this->settings->get($bid, 'track_expiry'),
             'trackBatches' => (bool) $this->settings->get($bid, 'track_batches'),
             'requireExpiry' => (bool) $this->settings->get($bid, 'require_expiry'),
@@ -117,7 +117,7 @@ class PurchaseController extends Controller
     public function show(Request $request, Purchase $purchase)
     {
         return view('purchases.show', $this->document($request, $purchase) + [
-            'tenders' => $this->checkout->tenders($request->user()->business_id),
+            'tenders' => $this->checkout->payOutMethods($request->user()->business_id),
             'hasTill' => (bool) $this->settings->get($request->user()->business_id, 'cash_register'),
             'needsCode' => $this->codes->required($request->user(), 'purchase'),
             'token' => (string) Str::uuid(),

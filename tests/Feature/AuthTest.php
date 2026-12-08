@@ -36,7 +36,7 @@ class AuthTest extends TestCase
         $this->assertSame('NG', $b->country);
         $this->assertStringStartsWith($b->code.'_', $owner->username);
         $this->assertSame('+2348031234567', $owner->phone);
-        $this->assertEqualsCanonicalizing(['Owner', 'Manager', 'Cashier', 'Store Keeper', 'Staff'], Role::withoutGlobalScope('business')->where('business_id', $b->id)->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['Owner', 'Manager', 'Accountant', 'Store Keeper', 'Staff'], Role::withoutGlobalScope('business')->where('business_id', $b->id)->pluck('name')->all());
         $this->assertSame(1, Store::withoutGlobalScope('business')->where('business_id', $b->id)->count(), 'single-store build: exactly one store');
         $this->assertSame('Adewale Drinks', $owner->store()->name);
         $this->assertTrue($owner->isOwner());
@@ -68,7 +68,7 @@ class AuthTest extends TestCase
     public function test_wrong_password_inactive_user_and_unknown_user_cannot_sign_in(): void
     {
         $owner = $this->registerBusiness();
-        $cashier = $this->addMember($owner, 'Cashier');
+        $cashier = $this->addMember($owner, 'Accountant');
 
         $this->post('/login', ['identifier' => $owner->email, 'password' => 'nope-nope'])->assertSessionHasErrors('identifier');
         $this->post('/login', ['identifier' => 'ghost@example.test', 'password' => 'whatever1'])->assertSessionHasErrors('identifier');
@@ -218,7 +218,7 @@ class AuthTest extends TestCase
     public function test_deactivated_user_is_signed_out_on_next_request(): void
     {
         $owner = $this->registerBusiness();
-        $cashier = $this->addMember($owner, 'Cashier');
+        $cashier = $this->addMember($owner, 'Accountant');
         $this->signedIn($cashier)->get('/sales')->assertOk();
         $cashier->update(['status' => 'inactive']);
         $this->signedIn($cashier->fresh())->get('/sales')->assertRedirect('/login');

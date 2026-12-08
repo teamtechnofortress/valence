@@ -55,7 +55,7 @@ class SalesmanAccountsTest extends TestCase
             'bulk_unit' => 'Crate', 'units_per_bulk' => 24, 'price' => 850000]);
         $this->buyer = Customer::create(['business_id' => $bid, 'name' => 'Mama Nkechi', 'status' => 'active', 'address' => '4 Allen Avenue']);
         $this->driver = Driver::create(['business_id' => $bid, 'name' => 'Emeka', 'vehicle' => 'Truck 1', 'is_active' => true]);
-        $this->cashier = $this->addMember($this->owner, 'Cashier');
+        $this->cashier = $this->addMember($this->owner, 'Accountant');
         $this->keeper = $this->addMember($this->owner, 'Store Keeper');
     }
 
@@ -131,9 +131,9 @@ class SalesmanAccountsTest extends TestCase
         $delivery = $this->load();
         $this->deliver($delivery);
         $credit = $this->credit($delivery);
-        $this->signedIn($this->cashier)->get("/salesman-accounts/{$this->driver->id}")->assertOk()->assertSee('Mama Nkechi')->assertSee('POS machine');
+        $this->signedIn($this->cashier)->get("/salesman-accounts/{$this->driver->id}")->assertOk()->assertSee('Mama Nkechi')->assertSee('Moniepoint - Valence 1');
 
-        $this->receive(['Cash' => '18000', 'Card' => '1000'], $credit)->assertSessionHasErrors('money'); // more than is owed
+        $this->receive(['Cash' => '18000', 'UBA' => '1000'], $credit)->assertSessionHasErrors('money'); // more than is owed
         $this->assertSame(0, CreditPayment::withoutGlobalScope('business')->count()); // refused as a whole
 
         $token = (string) Str::uuid();

@@ -64,6 +64,7 @@
       </tr>
     @endforeach
     </tbody>
+    <tfoot><tr><td><b>Total items</b></td><td><b>{{ $qty(number_format($sale->items->sum('quantity'), 3, '.', '')) }}</b></td><td colspan="2"></td></tr></tfoot>
   </table>
   <table class="mini" style="max-width:360px;margin-left:auto">
     <tr><td>Subtotal</td><td class="right">{{ money($sale->subtotal) }}</td></tr>

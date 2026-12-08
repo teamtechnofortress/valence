@@ -234,7 +234,7 @@ class DashboardTest extends TestCase
 
     public function test_each_role_sees_only_what_it_may(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->sell(3);
         $this->sell(1, [], $cashier);
 
@@ -270,7 +270,7 @@ class DashboardTest extends TestCase
         $this->assertSame(950000, $spent['allTime'], 'a deleted expense does not count');
         $this->signedIn($this->owner)->get('/dashboard')->assertSee('Total expenses')->assertSee('₦3,500.00');
 
-        $this->signedIn($this->addMember($this->owner, 'Cashier'))->get('/dashboard')->assertDontSee('Total expenses');
+        $this->signedIn($this->addMember($this->owner, 'Accountant'))->get('/dashboard')->assertDontSee('Total expenses');
         $this->assertSame(0, $this->stats($this->registerBusiness())['spent']['allTime']);
     }
 

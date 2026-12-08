@@ -44,8 +44,8 @@ class PermissionEnforcementTest extends TestCase
     {
         $this->assertTrue($this->role($this->owner, 'Owner')->is_owner);
         $this->assertSame(count(Permissions::all()), $this->role($this->owner, 'Owner')->permissionCount());
-        $this->assertSame(12, $this->role($this->owner, 'Cashier')->permissionCount());
-        $this->assertSame(22, $this->role($this->owner, 'Store Keeper')->permissionCount());
+        $this->assertSame(12, $this->role($this->owner, 'Accountant')->permissionCount());
+        $this->assertSame(23, $this->role($this->owner, 'Store Keeper')->permissionCount());
         $this->assertSame(8, $this->role($this->owner, 'Staff')->permissionCount());
         $manager = $this->role($this->owner, 'Manager');
         $this->assertGreaterThan(40, $manager->permissionCount());
@@ -54,7 +54,7 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_sensitive_permissions_cashier_vs_manager_vs_owner(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $manager = $this->addMember($this->owner, 'Manager');
 
         foreach (['sales.alter_price', 'sales.backdate', 'sales.refund', 'sales.delete'] as $p) {
@@ -77,7 +77,7 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_owner_and_cashier_can_sign_in_and_their_permissions_visibly_differ(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $adminLinks = [route('roles.index'), route('users.index'), route('settings.index')];
 
         // Owner: full sidebar
@@ -99,7 +99,7 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_server_rejects_what_the_menu_hides_even_when_urls_are_typed_directly(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $c = $this->signedIn($cashier);
 
         foreach (['/roles', '/roles/create', '/users', '/users/create', '/settings', '/settings/tax',
@@ -110,8 +110,8 @@ class PermissionEnforcementTest extends TestCase
         $c->post('/roles', ['name' => 'Backdoor', 'permissions' => ['sales.refund']])->assertForbidden();
         $c->post('/users', ['name' => 'X', 'email' => 'x@x.test', 'password' => 'password123', 'role_id' => 1, 'status' => 'active'])->assertForbidden();
         $c->put('/settings/preferences', ['low_stock_threshold' => 1])->assertForbidden();
-        $c->put('/settings/discount_limits', ['limits' => [$this->role($this->owner, 'Cashier')->id => 100]])->assertForbidden();
-        $c->put('/roles/'.$this->role($this->owner, 'Cashier')->id, ['permissions' => ['sales.alter_price']])->assertForbidden();
+        $c->put('/settings/discount_limits', ['limits' => [$this->role($this->owner, 'Accountant')->id => 100]])->assertForbidden();
+        $c->put('/roles/'.$this->role($this->owner, 'Accountant')->id, ['permissions' => ['sales.alter_price']])->assertForbidden();
         $c->delete('/roles/'.$this->role($this->owner, 'Staff')->id)->assertForbidden();
         $c->delete('/users/'.$this->owner->id)->assertForbidden();
 
@@ -143,8 +143,8 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_editing_a_role_takes_effect_immediately_and_is_logged(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
-        $role = $this->role($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
+        $role = $this->role($this->owner, 'Accountant');
         $this->signedIn($cashier)->get('/sales/create')->assertOk();
 
         $keep = array_values(array_diff($role->permissionKeys(), ['sales.create']));
@@ -176,12 +176,14 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_role_screen_shows_all_permission_groups_select_all_and_member_counts(): void
     {
-        $this->addMember($this->owner, 'Cashier');
-        $this->addMember($this->owner, 'Cashier');
+        $this->addMember($this->owner, 'Accountant');
+        $this->addMember($this->owner, 'Accountant');
         $html = $this->signedIn($this->owner)->get('/roles/create')->assertOk()->assertSee('Select All')->assertSee('Role Name')->getContent();
-        foreach (['Brands', 'Credit Sales', 'Alter Selling Price', 'Back-date Sales', 'Process Refunds', 'Approve Stock Adjustment', 'Pay Customer Credit'] as $needle) {
+        foreach (['Credit Sales', 'Alter Selling Price', 'Back-date Sales', 'Process Refunds', 'Approve Stock Adjustment', 'Pay Customer Credit'] as $needle) {
             $this->assertStringContainsString($needle, $html);
         }
+        $this->assertStringNotContainsString('View Brands', $html);
+        $this->assertStringNotContainsString('View Services', $html);
         $this->signedIn($this->owner)->get('/roles')->assertOk()->assertSee('2</b> members', false);
     }
 
@@ -192,7 +194,7 @@ class PermissionEnforcementTest extends TestCase
         $o->put("/roles/{$ownerRole->id}", ['permissions' => ['sales.view']])->assertForbidden();
         $o->get("/roles/{$ownerRole->id}/edit")->assertRedirect("/roles/{$ownerRole->id}");
         $o->delete("/roles/{$ownerRole->id}")->assertSessionHasErrors('role');
-        $o->delete('/roles/'.$this->role($this->owner, 'Cashier')->id)->assertSessionHasErrors('role');
+        $o->delete('/roles/'.$this->role($this->owner, 'Accountant')->id)->assertSessionHasErrors('role');
         $this->assertTrue($this->owner->fresh()->hasPermission('settings.edit'));
     }
 
@@ -249,7 +251,7 @@ class PermissionEnforcementTest extends TestCase
     public function test_team_rules_owner_and_self_protection(): void
     {
         $o = $this->signedIn($this->owner);
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
 
         $o->delete("/users/{$this->owner->id}")->assertSessionHasErrors('user');
         $o->put("/users/{$this->owner->id}", ['name' => 'Owner', 'email' => $this->owner->email, 'status' => 'inactive', 'role_id' => $cashier->role_id])->assertRedirect('/users');
@@ -264,7 +266,7 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_team_member_creation_generates_username_validates_phone_and_logs(): void
     {
-        $role = $this->role($this->owner, 'Cashier');
+        $role = $this->role($this->owner, 'Accountant');
         $this->signedIn($this->owner)->post('/users', ['name' => 'Chidi Okafor', 'email' => 'chidi@example.test', 'phone' => '12345', 'password' => 'password123',
             'status' => 'active', 'role_id' => $role->id])->assertSessionHasErrors('phone');
         $this->signedIn($this->owner)->post('/users', ['name' => 'Chidi Okafor', 'email' => 'chidi@example.test', 'phone' => '0803 123 4567', 'password' => 'password123',
@@ -281,7 +283,7 @@ class PermissionEnforcementTest extends TestCase
 
     public function test_team_filters_by_role_and_status(): void
     {
-        $c = $this->addMember($this->owner, 'Cashier', ['name' => 'Zed Cashier']);
+        $c = $this->addMember($this->owner, 'Accountant', ['name' => 'Zed Cashier']);
         $this->addMember($this->owner, 'Staff', ['name' => 'Amy Staff', 'status' => 'inactive']);
         $o = $this->signedIn($this->owner);
         $o->get('/users?role='.$c->role_id)->assertSee('Zed Cashier')->assertDontSee('Amy Staff');

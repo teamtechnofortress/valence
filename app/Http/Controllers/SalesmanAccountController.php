@@ -14,9 +14,6 @@ use Illuminate\Support\Str;
 /** Salesman Accounts: where the cashier settles with each salesman. */
 class SalesmanAccountController extends Controller
 {
-    /** The ways the client's salesmen are paid. */
-    private const METHODS = ['Cash', 'Card', 'Bank Transfer'];
-
     public function __construct(private SalesmanAccounts $accounts, private Settings $settings) {}
 
     public function index(Request $request)
@@ -36,7 +33,6 @@ class SalesmanAccountController extends Controller
     public function show(Request $request, Driver $driver, Checkout $checkout, AuthorizationCodes $codes)
     {
         $date = $this->date($request);
-        $tenders = $checkout->tenders($request->user()->business_id);
 
         return view('accounts.show', [
             'driver' => $driver,
@@ -45,7 +41,7 @@ class SalesmanAccountController extends Controller
             'unpaid' => $this->accounts->unpaid($driver),
             'waiting' => $this->accounts->waiting($driver),
             'owed' => $this->accounts->onAccount($driver),
-            'tenders' => array_values(array_intersect(self::METHODS, $tenders)) ?: $tenders,
+            'tenders' => $checkout->tenders($request->user()->business_id),
             'needsCode' => $codes->required($request->user(), 'credit_payment'),
             'token' => (string) Str::uuid(),
         ] + $this->accounts->day($driver, $date));

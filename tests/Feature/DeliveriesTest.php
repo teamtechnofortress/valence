@@ -151,11 +151,11 @@ class DeliveriesTest extends TestCase
         $this->mark($delivery, 'out');
         $this->mark($delivery, 'delivered');
 
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->assign($delivery, $this->tunde, $cashier)->assertForbidden();
 
         // Even a cashier who has been allowed to run deliveries may not.
-        $this->role($this->owner, 'Cashier')->syncPermissions(['dashboard.view', 'deliveries.view', 'deliveries.manage']);
+        $this->role($this->owner, 'Accountant')->syncPermissions(['dashboard.view', 'deliveries.view', 'deliveries.manage']);
         $this->assign($delivery, $this->tunde, $cashier->fresh())->assertForbidden();
         $this->get("/deliveries/{$delivery->id}")->assertOk()->assertSee('Only the owner or a manager')->assertDontSee('Save driver');
         $this->assertSame($this->musa->id, $delivery->fresh()->driver_id);
@@ -270,14 +270,14 @@ class DeliveriesTest extends TestCase
         $this->delete("/settings-drivers/{$this->musa->id}")->assertSessionHas('error');
         $this->delete("/settings-drivers/{$emeka->id}")->assertSessionHas('success');
 
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->signedIn($cashier)->post('/settings-drivers', ['name' => 'Nobody'])->assertForbidden();
     }
 
     public function test_roles_without_delivery_permission_are_kept_out(): void
     {
         $delivery = $this->delivery($this->invoice(['driver_id' => $this->musa->id]));
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
 
         $this->signedIn($cashier)->get('/deliveries')->assertForbidden();
         $this->mark($delivery, 'out', $cashier)->assertForbidden();

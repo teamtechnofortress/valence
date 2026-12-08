@@ -16,7 +16,7 @@ class WholesaleDiscount
     public const DEFAULT_MAX = 3.2;
 
     /** Sold in these, or in bulk, a line counts towards the quantity. */
-    public const CASE_UNITS = ['Crate', 'Carton', 'Pack', 'Case'];
+    public const CASE_UNITS = ['Crate', 'Carton', 'Pack', 'Case', 'Cases'];
 
     public function __construct(private Settings $settings) {}
 

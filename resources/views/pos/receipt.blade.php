@@ -66,6 +66,7 @@
   </table>
   <hr>
   <table>
+    <tr><td>Total items</td><td class="r">{{ $qty(number_format($sale->items->sum('quantity'), 3, '.', '')) }}</td></tr>
     <tr><td>Subtotal</td><td class="r">{{ money($sale->subtotal) }}</td></tr>
     @if($sale->discount)<tr><td>Discount</td><td class="r">-{{ money($sale->discount) }}</td></tr>@endif
     @if($cfg['show_tax_on_receipt'] && $sale->tax)

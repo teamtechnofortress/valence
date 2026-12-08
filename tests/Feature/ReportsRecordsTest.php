@@ -59,7 +59,7 @@ class ReportsRecordsTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'Africa/Lagos'));
         $this->owner = $this->registerBusiness();
-        $this->cashier = $this->addMember($this->owner, 'Cashier');
+        $this->cashier = $this->addMember($this->owner, 'Accountant');
         $bid = $this->owner->business_id;
         $this->glass = CrateType::create(['business_id' => $bid, 'name' => '24-bottle crate']);
         $this->malt = Product::create(['business_id' => $bid, 'name' => 'Malt 33cl', 'sku' => 'MALT', 'unit' => 'Bottle',
@@ -288,7 +288,7 @@ class ReportsRecordsTest extends TestCase
         $rows = $this->rows($url, 'By team member');
 
         // Role, transactions, total.
-        $this->assertSame(['Cashier', 1, 161250], array_slice($rows[$this->cashier->name], 1, 3));
+        $this->assertSame(['Accountant', 1, 161250], array_slice($rows[$this->cashier->name], 1, 3));
         $this->assertSame(['Owner', 2, 7 * self::CRATE], array_slice($rows[$this->owner->name], 1, 3));
         $this->assertSame(300000, $rows[$this->owner->name][8]);
         $this->assertSame($this->cards('/reports/sales'.self::DECEMBER)['Total transactions'], $this->cards($url)['Transactions']);

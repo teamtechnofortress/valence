@@ -57,7 +57,7 @@ class BusinessProvisioner
                 'business_id' => $business->id,
                 'name' => config('wholesale.defaults.tax_name'),
                 'rate' => config('wholesale.defaults.tax_rate'),
-                'scope' => 'business', 'is_default' => true, 'is_active' => true,
+                'scope' => 'business', 'is_default' => true, 'is_active' => config('wholesale.defaults.tax_active'),
             ]);
 
             $this->seedDiscountLimits($business, $roles);

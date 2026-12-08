@@ -26,7 +26,7 @@ class CashRegisterTest extends TestCase
         parent::setUp();
         $this->day(1);
         $this->owner = $this->registerBusiness();
-        $this->cashier = $this->addMember($this->owner, 'Cashier');
+        $this->cashier = $this->addMember($this->owner, 'Accountant');
         // ₦100.00 with no tax rate, so drawer sums stay readable.
         TaxRate::withoutGlobalScope('business')->where('business_id', $this->owner->business_id)->update(['is_default' => false]);
         $this->water = Product::create(['business_id' => $this->owner->business_id, 'name' => 'Water', 'sku' => 'WTR',
@@ -80,7 +80,7 @@ class CashRegisterTest extends TestCase
     {
         $register = $this->openWith('1,000');
         $this->sell(3);                      // + ₦300 cash
-        $this->sell(2, 'Card');              // not cash
+        $this->sell(2, 'UBA');              // not cash
         $this->move($register, 'paid_in', '50');
         $this->move($register, 'paid_out', '120');
         $expected = '₦1,230.00';             // 1,000 + 300 + 50 − 120
@@ -165,7 +165,7 @@ class CashRegisterTest extends TestCase
     {
         $register = $this->openWith('100');
         $sale = $this->sell(3);
-        $this->sell(2, 'Card');
+        $this->sell(2, 'UBA');
         $this->move($register, 'paid_out', '25');
 
         $page = $this->signedIn($this->owner)->get('/registers')->assertOk()
@@ -173,7 +173,7 @@ class CashRegisterTest extends TestCase
         $summary = $page->viewData('summary');
         $this->assertSame(10000 + 30000 - 2500, $summary['expected']);
         $this->assertSame(50000, $summary['totalSales']);
-        $this->assertSame(['Cash' => 30000, 'Card' => 20000], $summary['methods']->pluck('net', 'method')->all());
+        $this->assertSame(['Cash' => 30000, 'UBA' => 20000], $summary['methods']->pluck('net', 'method')->all());
 
         $this->close($register, '375', $this->owner);
         $this->signedIn($this->owner)->get('/registers/history')->assertOk()

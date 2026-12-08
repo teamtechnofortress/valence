@@ -13,7 +13,9 @@ use App\Support\Csv;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -322,13 +324,18 @@ class ProductController extends Controller
             'variants.*.selling_price' => ['nullable', Quantity::rule()],
             'variants.*.stock' => ['nullable', Quantity::rule()],
             'expiry_date' => ['nullable', 'date'],
-            'image_url' => ['nullable', 'string', 'max:2048'],
+            'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120'],
+            'remove_image' => ['nullable', 'boolean'],
             'status' => ['required', 'in:active,inactive'],
             'category_id' => ['nullable', 'integer', $this->ownCategory($request)],
             'category_new' => ['nullable', 'string', 'max:150'],
             'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->where('business_id', $request->user()->business_id)],
             'brand_new' => ['nullable', 'string', 'max:150'],
             'crate_type_id' => ['nullable', 'integer', Rule::exists('crate_types', 'id')->where('business_id', $request->user()->business_id)],
+        ], [
+            'image.uploaded' => 'The picture could not be uploaded. It may be larger than the server allows.',
+            'image.mimes' => 'The picture must be a JPEG, PNG, GIF or WebP file.',
+            'image.max' => 'The picture must be 5MB or smaller.',
         ]);
     }
 
@@ -357,7 +364,6 @@ class ProductController extends Controller
         $attrs = [
             'store_id' => $editing?->store_id ?? $request->user()->store()?->id,
             'category_id' => $this->resolveCategory($request),
-            'brand_id' => $this->resolveBrand($request),
             'crate_type_id' => $v['crate_type_id'] ?? null,
             'name' => $v['name'],
             'sku' => ($v['sku'] ?? '') ?: ($editing->sku ?? Product::generateSku($v['name'])),
@@ -367,9 +373,20 @@ class ProductController extends Controller
             'min_stock_level' => Quantity::normalize($request->input('min_stock_level')) ?? 0,
             'allow_bulk_sale' => $request->boolean('allow_bulk_sale'),
             'expiry_date' => $v['expiry_date'] ?? null,
-            'image_url' => $v['image_url'] ?? null,
             'status' => $v['status'],
         ];
+
+        // The form no longer shows a brand, so one already saved is left alone.
+        if ($request->hasAny(['brand_id', 'brand_new'])) {
+            $attrs['brand_id'] = $this->resolveBrand($request);
+        }
+
+        // No new file and no "remove" keeps the picture the product already has.
+        if ($file = $request->file('image')) {
+            $attrs['image_url'] = $this->storeImage($file, $request->user()->business_id);
+        } elseif ($request->boolean('remove_image')) {
+            $attrs['image_url'] = null;
+        }
 
         // Cost / price / stock live on the variants for a variant product.
         if (! ($editing?->has_variants)) {
@@ -541,6 +558,16 @@ class ProductController extends Controller
     private function num(?string $value): string
     {
         return Quantity::normalize($value) ?? '0';
+    }
+
+    /** Saved straight into public/ so no storage link is needed on the server. */
+    private function storeImage(UploadedFile $file, int $businessId): string
+    {
+        $folder = "uploads/products/{$businessId}";
+        $name = Str::random(40).'.'.$file->extension();
+        $file->move(public_path($folder), $name);
+
+        return "/{$folder}/{$name}";
     }
 
     /** The "Images" column takes direct URLs; the first one becomes the picture. */

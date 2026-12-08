@@ -261,7 +261,7 @@ class CreditsTest extends TestCase
     public function test_roles_and_tenancy_are_enforced_on_the_server(): void
     {
         $credit = $this->creditSale();
-        foreach (['Cashier', 'Store Keeper', 'Staff'] as $role) {
+        foreach (['Accountant', 'Store Keeper', 'Staff'] as $role) {
             $user = $this->addMember($this->owner, $role);
             $this->signedIn($user)->get('/credits')->assertForbidden();
             $this->signedIn($user)->get('/credits/debtors.csv')->assertForbidden();

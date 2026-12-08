@@ -498,7 +498,7 @@ class Purchases
 
     private function checkMethod(User $user, ?string $method): void
     {
-        if (! in_array($method, $this->checkout->tenders($user->business_id), true)) {
+        if (! in_array($method, $this->checkout->payOutMethods($user->business_id), true)) {
             $this->fail('method', 'Choose an enabled payment method.');
         }
     }

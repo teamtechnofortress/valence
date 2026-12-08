@@ -28,3 +28,9 @@
 .pos-modal{position:fixed;inset:0;background:rgba(10,14,24,.45);display:flex;align-items:center;justify-content:center;z-index:20}
 .pos-modal .card{width:min(380px,92vw);margin:0}
 @media(max-width:900px){.pos-body{height:auto;overflow:auto}.pos{grid-template-columns:1fr}.pos-cart{border-left:0}}
+.cart-head{flex-wrap:wrap}.cart-actions{display:flex;gap:6px;flex-wrap:wrap}
+.pos-modal .card.wide{width:min(520px,92vw);max-height:85vh;overflow:auto}
+.saved-row{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.saved-row div{flex:1;min-width:0}
+.saved-row.total{font-weight:700;border-bottom:0}
+@media(max-width:900px){.pos{grid-template-columns:minmax(0,1fr)}.pos-row select,.pos-row input{min-width:0}}
+@media(max-width:520px){.line{grid-template-columns:62px minmax(0,1fr) auto 32px}.line-name{grid-column:1/-1}}

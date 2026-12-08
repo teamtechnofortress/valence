@@ -152,7 +152,7 @@ class ExpensesTest extends TestCase
         $this->add();
         $id = $this->expenses()->value('id');
 
-        foreach (['Cashier', 'Store Keeper', 'Staff'] as $role) {
+        foreach (['Accountant', 'Store Keeper', 'Staff'] as $role) {
             $this->flushSession();
             $this->signedIn($this->addMember($this->owner, $role));
             $this->get('/expenses')->assertForbidden();

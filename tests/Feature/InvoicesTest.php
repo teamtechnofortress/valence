@@ -348,7 +348,7 @@ class InvoicesTest extends TestCase
         $invoice = $this->invoice();
         $note = $this->note($invoice);
 
-        foreach (['Cashier', 'Store Keeper'] as $role) {
+        foreach (['Accountant', 'Store Keeper'] as $role) {
             $user = $this->addMember($this->owner, $role);
             $this->signedIn($user)->get('/invoices')->assertForbidden();
             $this->send([], $user)->assertForbidden();

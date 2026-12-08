@@ -17,7 +17,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Permissions</h2>
       @unless($readonly)<label class="inline" style="margin:0"><input type="checkbox" data-select-all="#perm-grid"> <b>Select All</b></label>@endunless</div>
     <div class="perm-groups">
-    @foreach($groups as $gKey => $g)
+    @foreach(\Illuminate\Support\Arr::except($groups, ['brands', 'services']) as $gKey => $g)
       <div class="perm-group"><h3>{{ $g['label'] }} @unless($readonly)<label class="inline small" style="margin:0"><input type="checkbox" data-group-all> all</label>@endunless</h3>
         @foreach($g['permissions'] as $aKey => $aLabel)
           @php $key = "$gKey.$aKey"; $can = !$readonly && ($myPermissions === null || in_array($key, $myPermissions, true)); @endphp

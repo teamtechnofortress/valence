@@ -148,7 +148,7 @@ class SalesHistoryTest extends TestCase
 
     public function test_refunding_needs_the_process_refunds_permission(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $sale = $this->sell($cashier);
 
         $this->get("/sales/{$sale->id}")->assertOk()->assertDontSee('Process Refund');
@@ -224,8 +224,8 @@ class SalesHistoryTest extends TestCase
 
     public function test_users_without_view_all_see_only_their_own_sales_and_no_totals(): void
     {
-        $ada = $this->addMember($this->owner, 'Cashier');
-        $bola = $this->addMember($this->owner, 'Cashier');
+        $ada = $this->addMember($this->owner, 'Accountant');
+        $bola = $this->addMember($this->owner, 'Accountant');
         $mine = $this->sell($ada);
         $theirs = $this->sell($bola);
 
@@ -257,7 +257,7 @@ class SalesHistoryTest extends TestCase
         $late = $this->sell($this->owner, [
             'items' => [['type' => 'product', 'id' => $this->malt->id, 'qty' => '1', 'bulk_id' => $this->crate->id]],
             'expected_total' => 913750,
-            'method' => 'Card',
+            'method' => 'UBA',
         ]);
 
         $numbers = fn (string $query) => $this->get('/sales?'.$query)->assertOk()->viewData('sales')->pluck('number')->all();
@@ -267,7 +267,7 @@ class SalesHistoryTest extends TestCase
         $this->assertSame([$late->number], $numbers('q='.$late->number));
         $this->assertSame([$late->number, $early->number], $numbers('q=malt'));
         $this->assertSame([$late->number], $numbers('q=walk-in'));
-        $this->assertSame([$late->number], $numbers('method=Card'));
+        $this->assertSame([$late->number], $numbers('method=UBA'));
         $this->assertSame([$early->number], $numbers('from=2026-03-02&to=2026-03-02'));
         $this->assertSame([], $numbers('from=2026-03-01&to=2026-03-01'));
         $this->assertSame([$late->number], $numbers('min=1,000'));
@@ -290,8 +290,8 @@ class SalesHistoryTest extends TestCase
     public function test_export_lists_each_line_follows_filters_and_neutralises_formulas(): void
     {
         $sale = $this->sell($this->owner, ['customer_id' => $this->customer('=HYPERLINK("x")')->id]);
-        $card = $this->sell($this->owner, ['method' => 'Card']);
-        $this->refund($this->owner, $card, ['method' => 'Card']);
+        $card = $this->sell($this->owner, ['method' => 'UBA']);
+        $this->refund($this->owner, $card, ['method' => 'UBA']);
 
         $csv = $this->export($this->owner);
         $this->assertStringContainsString('"Sale Number",Date,Time,Customer', $csv);
@@ -313,7 +313,7 @@ class SalesHistoryTest extends TestCase
             'items' => [['type' => 'product', 'id' => $this->malt->id, 'qty' => '1', 'bulk_id' => $this->crate->id], ['type' => 'product', 'id' => $this->malt->id, 'qty' => '2']],
             'expected_total' => 999750,
             'method' => 'Split Payment',
-            'payments' => [['method' => 'Card', 'amount' => '9000'], ['method' => 'Cash', 'amount' => '997.50']],
+            'payments' => [['method' => 'UBA', 'amount' => '9000'], ['method' => 'Cash', 'amount' => '997.50']],
             'customer_id' => $this->customer()->id,
         ]);
         $csv = $this->export($this->owner);
@@ -388,7 +388,7 @@ class SalesHistoryTest extends TestCase
     public function test_importing_needs_both_edit_and_backdate_permissions(): void
     {
         $csv = "Sale Number,Date,Item,Quantity,Unit Price,Payments\nOLD-1,2026-01-15,Malt,1,400,Cash\n";
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->csvImport($cashier, $csv)->assertForbidden();
         $this->get('/sales')->assertDontSee('Import CSV');
         $this->assertDatabaseCount('sales', 0);

@@ -108,7 +108,7 @@ class SuppliersTest extends TestCase
         $this->put("/suppliers/{$supplier->id}", ['name' => 'Changed'])->assertForbidden();
         $this->delete("/suppliers/{$supplier->id}")->assertForbidden();
 
-        $this->signedIn($this->addMember($this->owner, 'Cashier'))->get('/suppliers')->assertForbidden();
+        $this->signedIn($this->addMember($this->owner, 'Accountant'))->get('/suppliers')->assertForbidden();
         $this->add(['name' => 'By manager'], $this->addMember($this->owner, 'Manager'))->assertSessionHasNoErrors();
     }
 

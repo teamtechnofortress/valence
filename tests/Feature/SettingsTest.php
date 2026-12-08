@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Checkout;
 use App\Models\ActivityLog;
 use App\Models\Business;
 use App\Models\TaxRate;
@@ -36,7 +37,7 @@ class SettingsTest extends TestCase
     {
         $owner = $this->registerBusiness();
         $methods = app(Settings::class)->get($owner->business, 'enabled_payment_methods');
-        foreach (['Cash', 'Card', 'Bank Transfer', 'Cheque', 'OPay', 'Moniepoint', 'Wallet', 'Split Payment', 'Credit Sale', 'GTBank', 'Zenith POS', 'Pocket App', 'UBA', 'Globus', 'FCMB', 'Providus'] as $m) {
+        foreach (config('wholesale.payment_methods') as $m) {
             $this->assertContains($m, $methods);
         }
         $this->signedIn($owner)->put('/settings/sales_pos', ['display_mode' => 'grid', 'custom_payment_methods' => "PalmPay\nKuda", 'enabled_payment_methods' => ['Cash', 'PalmPay']])->assertSessionHas('success');
@@ -163,18 +164,18 @@ class SettingsTest extends TestCase
         $roles = fn ($n) => $this->role($owner, $n)->id;
         $this->assertSame(100.0, $s->maxDiscountFor($owner->business, $roles('Owner')));
         $this->assertSame(10.0, $s->maxDiscountFor($owner->business, $roles('Manager')));
-        foreach (['Cashier', 'Store Keeper', 'Staff'] as $r) {
+        foreach (['Accountant', 'Store Keeper', 'Staff'] as $r) {
             $this->assertSame(0.0, $s->maxDiscountFor($owner->business, $roles($r)), $r);
         }
 
         $o = $this->signedIn($owner);
-        $limits = [$roles('Owner') => 100, $roles('Manager') => 15, $roles('Cashier') => 2.5, $roles('Store Keeper') => 0, $roles('Staff') => 0];
+        $limits = [$roles('Owner') => 100, $roles('Manager') => 15, $roles('Accountant') => 2.5, $roles('Store Keeper') => 0, $roles('Staff') => 0];
         $o->put('/settings/discount_limits', ['limits' => $limits])->assertSessionHas('success');
         $s->forget();
         $this->assertSame(15.0, $s->maxDiscountFor($owner->business, $roles('Manager')));
-        $this->assertSame(2.5, $s->maxDiscountFor($owner->business, $roles('Cashier')));
-        $o->put('/settings/discount_limits', ['limits' => [$roles('Cashier') => 101]])->assertSessionHasErrors('limits.'.$roles('Cashier'));
-        $o->get('/settings/discount_limits')->assertSee('Discount Limits')->assertSee('Cashier');
+        $this->assertSame(2.5, $s->maxDiscountFor($owner->business, $roles('Accountant')));
+        $o->put('/settings/discount_limits', ['limits' => [$roles('Accountant') => 101]])->assertSessionHasErrors('limits.'.$roles('Accountant'));
+        $o->get('/settings/discount_limits')->assertSee('Discount Limits')->assertSee('Accountant');
     }
 
     public function test_business_details_use_nigerian_states_and_phone_validation(): void
@@ -228,5 +229,17 @@ class SettingsTest extends TestCase
             $this->assertStringContainsString($label, $html);
         }
         $this->signedIn($this->registerBusiness())->get('/settings/authorization')->assertSee('Master toggle')->assertSee('15 minutes');
+    }
+
+    public function test_a_new_business_charges_no_vat_and_the_menu_follows_the_client(): void
+    {
+        config(['wholesale.defaults.tax_active' => false]);
+        $owner = $this->registerBusiness();
+
+        $this->signedIn($owner);
+        $this->assertSame('0', app(Checkout::class)->taxFor($owner->business_id)['rate']);
+        $this->get('/dashboard')->assertSee('Salesmen')->assertDontSee('(POS)')
+            ->assertDontSee('/brands/manage')->assertDontSee('href="'.route('services.index').'"', false);
+        $this->get('/sales/create')->assertOk()->assertDontSee('data-tab="service"', false);
     }
 }

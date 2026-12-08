@@ -374,7 +374,7 @@ class ReturnsTest extends TestCase
     public function test_owner_and_store_keeper_record_returns_the_manager_only_views_and_cashiers_see_nothing(): void
     {
         $manager = $this->addMember($this->owner, 'Manager');
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $sale = $this->sellOnCredit(1, $this->buyer());
 
         $this->signedIn($manager)->get('/sales/returns')->assertOk()->assertDontSee('New Return');
@@ -420,7 +420,7 @@ class ReturnsTest extends TestCase
 
         (require database_path('migrations/2026_12_04_000100_give_store_keepers_returns.php'))->up();
 
-        $this->assertSame(22, $this->role($this->owner, 'Store Keeper')->permissionCount());
+        $this->assertSame(23, $this->role($this->owner, 'Store Keeper')->permissionCount());
         $this->assertNotContains('returns.create', $this->role($this->owner, 'Manager')->permissionKeys());
         $this->assertContains('returns.view', $this->role($this->owner, 'Manager')->permissionKeys());
     }

@@ -1,7 +1,7 @@
 @extends('layouts.app')
-@section('title', 'Customer Groups')
+@section('title', 'Salesman Groups')
 @section('content')
-<div class="page-head"><h1>Customers</h1></div>
+<div class="page-head"><h1>Salesmen</h1></div>
 @include('customers._tabs', ['tab' => 'groups'])
 
 @can('customers.create')

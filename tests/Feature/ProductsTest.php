@@ -217,7 +217,7 @@ class ProductsTest extends TestCase
     public function test_product_permissions_are_enforced_server_side(): void
     {
         $owner = $this->registerBusiness();
-        $cashier = $this->addMember($owner, 'Cashier');      // products.view only
+        $cashier = $this->addMember($owner, 'Accountant');      // products.view only
         $keeper = $this->addMember($owner, 'Store Keeper');  // products.view/create/edit, no delete
 
         // Cashier cannot create
@@ -301,5 +301,27 @@ class ProductsTest extends TestCase
 
         $this->signedIn($owner)->get('/products')->assertSee('Item 25')->assertDontSee('Item 26');
         $this->signedIn($owner)->get('/products?page=2')->assertSee('Item 26');
+    }
+
+    public function test_a_picture_is_attached_to_a_product_and_kept_until_changed(): void
+    {
+        $owner = $this->registerBusiness();
+
+        $this->signedIn($owner)->post('/products', $this->base(['image' => UploadedFile::fake()->create('malt.jpg', 100, 'image/jpeg')]))
+            ->assertSessionHasNoErrors();
+        $product = Product::latest('id')->first();
+        $path = public_path(ltrim($product->image_url, '/'));
+        $this->assertStringStartsWith("/uploads/products/{$owner->business_id}/", $product->image_url);
+        $this->assertFileExists($path);
+
+        $this->put("/products/{$product->id}", $this->base())->assertSessionHasNoErrors();
+        $this->assertNotNull($product->fresh()->image_url);
+
+        $this->put("/products/{$product->id}", $this->base(['remove_image' => '1']))->assertSessionHasNoErrors();
+        $this->assertNull($product->fresh()->image_url);
+
+        $this->put("/products/{$product->id}", $this->base(['image' => UploadedFile::fake()->create('list.pdf', 10, 'application/pdf')]))
+            ->assertSessionHasErrors('image');
+        unlink($path);
     }
 }

@@ -337,7 +337,7 @@ class PurchasesTest extends TestCase
         $this->send([], $keeper)->assertForbidden();
         $this->pay($purchase, '1', [], $keeper)->assertForbidden();
         $this->sendBack($purchase, '1', [], $keeper)->assertForbidden();
-        $this->signedIn($this->addMember($this->owner, 'Cashier'))->get('/purchases')->assertForbidden();
+        $this->signedIn($this->addMember($this->owner, 'Accountant'))->get('/purchases')->assertForbidden();
         $this->send([], $this->addMember($this->owner, 'Manager'))->assertSessionHasNoErrors();
 
         $this->flushSession();

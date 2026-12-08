@@ -239,7 +239,7 @@ class CustomersTest extends TestCase
     {
         $buyer = $this->add();
         $this->sell($buyer)->assertCreated();
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
 
         $this->signedIn($cashier)->get('/customers')->assertOk()->assertDontSee('Outstanding credit');
         $this->signedIn($cashier)->get("/customers/{$buyer->id}")->assertOk()->assertDontSee('Credit history');

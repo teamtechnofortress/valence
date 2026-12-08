@@ -16,7 +16,7 @@
 {{-- ============================ SINGLE ADD ============================ --}}
 <div class="tab-panel active" id="panel-single">
 <div class="card" style="max-width:720px">
-<form method="POST" action="{{ $product->exists ? route('products.update',$product) : route('products.store') }}">
+<form method="POST" action="{{ $product->exists ? route('products.update',$product) : route('products.store') }}" enctype="multipart/form-data">
   @csrf @if($product->exists)@method('PUT')@endif
 
   <h3 class="form-section">Product information</h3>
@@ -34,21 +34,14 @@
       <input type="text" id="barcode" name="barcode" value="{{ old('barcode',$product->barcode) }}"></div>
   </div>
 
-  <div class="grid-2">
-    <div><label for="category_id">Category</label>
-      <select id="category_id" name="category_id" data-inline-add="category_new">
-        <option value="">— None —</option>
-        @foreach($categories as $c)<option value="{{ $c->id }}" @selected(old('category_id',$product->category_id)==$c->id)>{{ $c->name }}</option>@endforeach
-        <option value="__new__">+ Add new category…</option>
-      </select>
-      <input type="text" name="category_new" class="inline-add-input" style="display:none;margin-top:6px" placeholder="New category name" value="{{ old('category_new') }}"></div>
-    <div><label for="brand_id">Brand</label>
-      <select id="brand_id" name="brand_id" data-inline-add="brand_new">
-        <option value="">— None —</option>
-        @foreach($brands as $b)<option value="{{ $b->id }}" @selected(old('brand_id',$product->brand_id)==$b->id)>{{ $b->name }}</option>@endforeach
-        <option value="__new__">+ Add new brand…</option>
-      </select>
-      <input type="text" name="brand_new" class="inline-add-input" style="display:none;margin-top:6px" placeholder="New brand name" value="{{ old('brand_new') }}"></div>
+  <div>
+    <label for="category_id">Category</label>
+    <select id="category_id" name="category_id" data-inline-add="category_new">
+      <option value="">— None —</option>
+      @foreach($categories as $c)<option value="{{ $c->id }}" @selected(old('category_id',$product->category_id)==$c->id)>{{ $c->name }}</option>@endforeach
+      <option value="__new__">+ Add new category…</option>
+    </select>
+    <input type="text" name="category_new" class="inline-add-input" style="display:none;margin-top:6px" placeholder="New category name" value="{{ old('category_new') }}">
   </div>
 
   @unless($product->exists && $product->has_variants)
@@ -81,8 +74,13 @@
   </select>
   <div class="help">If chosen, selling this drink by the crate adds the crates to what the customer owes. Crate types are set up in Settings → Crates &amp; Stock Count.</div>
 
-  <label for="image_url">Image URL</label>
-  <input type="text" id="image_url" name="image_url" value="{{ old('image_url',$product->image_url) }}" placeholder="https://…">
+  <label for="image">Product Image</label>
+  @if($product->image_url)
+    <div><img class="thumb" src="{{ $product->image_url }}" alt="Current picture"></div>
+    <label class="inline"><input type="checkbox" name="remove_image" value="1"> Remove this picture</label>
+  @endif
+  <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp">
+  <div class="help">Accepted formats: JPEG, PNG, JPG, GIF, WebP (Max 5MB)</div>
 
   <label for="status">Status</label>
   <select id="status" name="status">
@@ -202,7 +200,7 @@
     ['dragleave', 'drop'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.remove('over'); }));
     zone.addEventListener('drop', e => { if (e.dataTransfer.files.length) document.getElementById('file').files = e.dataTransfer.files; });
   }
-  // Inline add (category / brand): reveal text input when "+ Add new…" is chosen
+  // Inline add (category): reveal text input when "+ Add new…" is chosen
   document.querySelectorAll('[data-inline-add]').forEach(function (sel) {
     var input = sel.parentNode.querySelector('.inline-add-input');
     function sync() { var on = sel.value === '__new__'; input.style.display = on ? '' : 'none'; if (!on) input.value = ''; }

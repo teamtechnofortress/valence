@@ -35,7 +35,7 @@ class SingleStoreNoPlansTest extends TestCase
     public function test_team_has_no_user_cap(): void
     {
         $owner = $this->registerBusiness();
-        $role = $this->role($owner, 'Cashier');
+        $role = $this->role($owner, 'Accountant');
         for ($i = 1; $i <= 5; $i++) {
             $this->signedIn($owner)->post('/users', ['name' => "Cashier $i", 'email' => "c$i@example.test", 'password' => 'password123', 'status' => 'active', 'role_id' => $role->id])
                 ->assertRedirect('/users');

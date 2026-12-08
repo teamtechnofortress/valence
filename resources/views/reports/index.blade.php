@@ -2,7 +2,7 @@
 @section('title', 'Reports')
 @section('content')
 <div class="page-head"><h1>Reports</h1></div>
-<p class="muted">VAT {{ $vat }}% Nigeria</p>
+@if($vat > 0)<p class="muted">VAT {{ $vat }}% Nigeria</p>@endif
 
 <div class="grid g2">
   @foreach($reports as $key => [$name, $about])

@@ -73,7 +73,7 @@ class PosCheckoutTest extends TestCase
 
     public function test_a_full_sale_writes_sale_payment_register_entry_and_moves_stock(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->sell($cashier, ['amount_paid' => '500'])->assertCreated();
 
         $sale = Sale::firstOrFail();
@@ -136,11 +136,11 @@ class PosCheckoutTest extends TestCase
     /** Section 23: Cashier at 0% cannot discount; Manager at 10% can give 10% but not 11%. */
     public function test_discount_limits_are_enforced_by_the_server(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $manager = $this->addMember($this->owner, 'Manager');
 
         $this->sell($cashier, ['discount_type' => 'percent', 'discount_value' => '1', 'expected_total' => 42570])
-            ->assertStatus(422)->assertJsonPath('errors.discount_value.0', 'Your role (Cashier) may give a discount of at most 0%.');
+            ->assertStatus(422)->assertJsonPath('errors.discount_value.0', 'Your role (Accountant) may give a discount of at most 0%.');
         $this->sell($manager, ['discount_type' => 'percent', 'discount_value' => '11', 'expected_total' => 38270])
             ->assertStatus(422)->assertJsonPath('errors.discount_value.0', 'Your role (Manager) may give a discount of at most 10%.');
         $this->sell($manager, ['discount_type' => 'amount', 'discount_value' => '40.01', 'expected_total' => 38699])->assertStatus(422);
@@ -155,7 +155,7 @@ class PosCheckoutTest extends TestCase
     /** Section 23: Cashier cannot override price; Manager can. */
     public function test_price_override_needs_the_permission_and_the_setting(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $manager = $this->addMember($this->owner, 'Manager');
         $cheap = ['items' => [['type' => 'product', 'id' => $this->malt->id, 'qty' => '1', 'price' => '350']], 'expected_total' => 37625];
 
@@ -184,15 +184,15 @@ class PosCheckoutTest extends TestCase
     {
         $split = fn (array $rows) => ['method' => 'Split Payment', 'payments' => $rows];
 
-        $this->sell($this->owner, $split([['method' => 'Cash', 'amount' => '100'], ['method' => 'Card', 'amount' => '200']]))->assertStatus(422);
+        $this->sell($this->owner, $split([['method' => 'Cash', 'amount' => '100'], ['method' => 'UBA', 'amount' => '200']]))->assertStatus(422);
         // a card cannot be over-charged to produce change
-        $this->sell($this->owner, $split([['method' => 'Card', 'amount' => '500']]))->assertStatus(422);
+        $this->sell($this->owner, $split([['method' => 'UBA', 'amount' => '500']]))->assertStatus(422);
         $this->assertNothingSold();
 
-        $this->sell($this->owner, $split([['method' => 'Card', 'amount' => '300'], ['method' => 'Cash', 'amount' => '200']]))->assertCreated();
+        $this->sell($this->owner, $split([['method' => 'UBA', 'amount' => '300'], ['method' => 'Cash', 'amount' => '200']]))->assertCreated();
         $sale = Sale::first();
         $this->assertSame([43000, 7000], [$sale->amount_paid, $sale->change_given]);
-        $this->assertSame(['Card' => 30000, 'Cash' => 13000], Payment::pluck('amount', 'method')->all());
+        $this->assertSame(['UBA' => 30000, 'Cash' => 13000], Payment::pluck('amount', 'method')->all());
         $this->assertSame(43000, (int) RegisterEntry::sum('amount'));
     }
 
@@ -236,7 +236,7 @@ class PosCheckoutTest extends TestCase
     /** Section 23: back-dated sale is blocked without permission, allowed with it. */
     public function test_back_dating_is_permission_gated(): void
     {
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $manager = $this->addMember($this->owner, 'Manager');
         $lastWeek = now('Africa/Lagos')->subDays(7)->toDateString();
 
@@ -303,7 +303,7 @@ class PosCheckoutTest extends TestCase
     public function test_who_may_use_the_till_and_see_receipts(): void
     {
         $staff = $this->addMember($this->owner, 'Staff');
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->signedIn($staff)->get('/sales/create')->assertForbidden();
         $this->sell($staff)->assertForbidden();
 

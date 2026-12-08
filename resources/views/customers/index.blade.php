@@ -1,14 +1,14 @@
 @extends('layouts.app')
-@section('title', 'Customers')
+@section('title', 'Salesmen')
 @section('content')
 @php $filtered = $q !== '' || $status || request()->filled('group'); @endphp
-<div class="page-head"><h1>Customers</h1>
-  @can('customers.create')<a class="btn primary" href="{{ route('customers.create') }}">Add Customer</a>@endcan</div>
+<div class="page-head"><h1>Salesmen</h1>
+  @can('customers.create')<a class="btn primary" href="{{ route('customers.create') }}">Add Salesman</a>@endcan</div>
 @include('customers._tabs')
-<p class="muted small">{{ $tab === 'all' ? 'Customers and salesmen together.' : 'Customers only. Salesmen are listed under All Customers.' }}</p>
+<p class="muted small">{{ $tab === 'all' ? 'Everyone, including those whose Type is Salesman.' : 'Those whose Type is Salesman are listed under All Salesmen.' }}</p>
 
 <div class="grid {{ $showCredit ? 'g4' : 'g2' }}">
-  <div class="card"><div class="stat-label">Total {{ $tab === 'all' ? 'records' : 'customers' }}</div><div class="stat" data-figure="total">{{ number_format($stats['total']) }}</div></div>
+  <div class="card"><div class="stat-label">Total {{ $tab === 'all' ? 'records' : 'salesmen' }}</div><div class="stat" data-figure="total">{{ number_format($stats['total']) }}</div></div>
   <div class="card"><div class="stat-label">Active</div><div class="stat" data-figure="active">{{ number_format($stats['active']) }}</div></div>
   @if($showCredit)
     <div class="card"><div class="stat-label">With credit</div><div class="stat" data-figure="with-credit">{{ number_format($stats['withCredit']) }}</div></div>
@@ -19,7 +19,7 @@
 <form class="card filters" method="GET" action="{{ route('customers.index') }}">
   @if($tab === 'all')<input type="hidden" name="tab" value="all">@endif
   <div style="flex:1;min-width:220px"><label for="f-q">Search</label>
-    <input type="text" id="f-q" name="q" value="{{ $q }}" placeholder="Name, phone, email or customer ID"></div>
+    <input type="text" id="f-q" name="q" value="{{ $q }}" placeholder="Name, phone, email or ID"></div>
   <div><label for="f-status">Status</label><select id="f-status" name="status"><option value="">All</option>
     @foreach($statuses as $key => $label)<option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>@endforeach
   </select></div>
@@ -32,7 +32,7 @@
 
 <div class="card table-scroll">
   <table>
-    <thead><tr><th>Customer ID</th><th>Name</th><th>Phone</th><th>Group</th>
+    <thead><tr><th>Salesman ID</th><th>Name</th><th>Phone</th><th>Group</th>
       @foreach($listFields as $field)<th>{{ $field->label }}</th>@endforeach
       <th>Status</th>@if($showCredit)<th class="right">Owes</th>@endif<th></th></tr></thead>
     <tbody>
@@ -51,7 +51,7 @@
       </tr>
     @empty
       <tr><td colspan="{{ 7 + $listFields->count() }}" class="muted" style="text-align:center;padding:24px">
-        @if($filtered) No customers match these filters. @else No customers yet. @can('customers.create')<a href="{{ route('customers.create') }}">Add your first customer</a>.@endcan @endif</td></tr>
+        @if($filtered) No salesmen match these filters. @else No salesmen yet. @can('customers.create')<a href="{{ route('customers.create') }}">Add your first salesman</a>.@endcan @endif</td></tr>
     @endforelse
     </tbody>
   </table>

@@ -121,8 +121,8 @@ return [
     | Seeded roles (spec Section 4). Owner is a locked system role: always has
     | every permission, present and future. The others are system roles (cannot
     | be deleted) whose permissions an Owner may edit.
-    | Cashier = 12 and Staff = 8 permissions, matching the counts observed in the
-    | live account. Store Keeper = 22: the observed 17 plus returns, deliveries and crate returns (client's rules). Manager is "near-full" — everything except the
+    | Accountant = 12 and Staff = 8 permissions, matching the counts observed in the
+    | live account. Store Keeper = 23: the observed 17 plus saving sales, returns, deliveries and crate returns (client's rules). Manager is "near-full" — everything except the
     | ownership actions listed in `except`.
     */
     'roles' => [
@@ -141,8 +141,8 @@ return [
                 'returns.create', // the manager sees returns; the store keeper records them
             ],
         ],
-        'Cashier' => [
-            'description' => 'POS: create and complete sales, view own sales. No price alteration by default.',
+        'Accountant' => [
+            'description' => 'Takes payment: create, load and complete sales, view own sales. No price alteration by default.',
             'permissions' => [
                 'dashboard.view', 'sales.create', 'sales.complete', 'sales.view',
                 'products.view', 'categories.view', 'brands.view', 'services.view',
@@ -151,9 +151,9 @@ return [
             ],
         ],
         'Store Keeper' => [
-            'description' => 'Products, stock count, returns and purchase-order receiving.',
+            'description' => 'Products, stock count, returns, purchase-order receiving. Saves sales for the Accountant.',
             'permissions' => [
-                'dashboard.view',
+                'dashboard.view', 'sales.create',
                 'products.view', 'products.create', 'products.edit',
                 'categories.view', 'categories.create', 'categories.edit',
                 'brands.view', 'brands.create', 'brands.edit',

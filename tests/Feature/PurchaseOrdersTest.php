@@ -367,7 +367,7 @@ class PurchaseOrdersTest extends TestCase
     {
         $order = $this->order();
 
-        $cashier = $this->addMember($this->owner, 'Cashier');
+        $cashier = $this->addMember($this->owner, 'Accountant');
         $this->signedIn($cashier)->get('/purchase-orders')->assertForbidden();
         $this->receive($order, ['1', '0'], [], $cashier)->assertForbidden();
 

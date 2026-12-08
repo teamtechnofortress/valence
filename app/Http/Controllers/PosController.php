@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerField;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SavedSale;
 use App\Models\Service;
 use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
@@ -17,6 +18,7 @@ use App\Services\WholesaleDiscount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /** POS / New Sale — /sales/create (spec Section 7). */
 class PosController extends Controller
@@ -82,11 +84,13 @@ class PosController extends Controller
                 'today' => Carbon::now($zone)->toDateString(),
                 'timezone' => $zone,
                 'layout' => $get('display_mode'),
+                'savedCount' => SavedSale::visibleTo($user)->count(),
                 'token' => (string) Str::uuid(),
                 'urls' => [
                     'complete' => route('sales.store'),
                     'customer' => route('sales.customer'),
                     'code' => route('sales.code'),
+                    'saved' => route('sales.saved'),
                 ],
             ],
         ]);
@@ -119,9 +123,19 @@ class PosController extends Controller
             'sale_date' => ['nullable', 'date_format:Y-m-d'],
             'auth_code' => ['nullable', 'string', 'max:10'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'saved_id' => ['nullable', 'integer'],
         ], ['items.required' => 'The cart is empty.']);
 
-        $sale = $this->checkout->complete($request->user(), $input);
+        // A saved cart leaves the list in the same transaction, so it cannot be completed twice.
+        $loaded = empty($input['saved_id']) ? null : function (Sale $sale) use ($request, $input) {
+            $saved = SavedSale::visibleTo($request->user())->with('user')->lockForUpdate()->find($input['saved_id']);
+            if (! $saved) {
+                throw ValidationException::withMessages(['saved_id' => 'That saved sale was already completed or deleted.']);
+            }
+            ActivityLogger::log('complete', 'Sales', "{$sale->number} was saved by {$saved->user->name}", $request->user());
+            $saved->delete();
+        };
+        $sale = $this->checkout->complete($request->user(), $input, $loaded);
 
         return response()->json([
             'number' => $sale->number,

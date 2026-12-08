@@ -23,6 +23,7 @@ return [
         // Seeded ONCE as the first tax record of a new business; fully editable afterwards.
         'tax_name' => 'VAT',
         'tax_rate' => 7.5,
+        'tax_active' => false, // client's rule: no VAT on sales
         'tax_mode' => 'exclusive',
     ],
 
@@ -51,17 +52,17 @@ return [
         'Taraba', 'Yobe', 'Zamfara',
     ],
 
-    // Default payment methods (spec Section 1). Businesses may add custom ones in Settings.
+    // Payment methods (client's list). Businesses may add custom ones in Settings.
     'payment_methods' => [
-        'Cash', 'Card', 'Bank Transfer', 'Cheque', 'OPay', 'Moniepoint', 'Wallet',
-        'Split Payment', 'Credit Sale', 'GTBank', 'Zenith POS', 'Pocket App', 'UBA',
-        'Globus', 'FCMB', 'Providus',
+        'Cash', 'Bank Transfer',
+        'Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5',
+        'Wallet', 'Split Payment', 'Credit Sale', 'First Bank', 'UBA',
     ],
 
     'order_channels' => ['Walk-in', 'Phone', 'Website', 'WhatsApp', 'Instagram', 'Other'],
 
     // Stock units for products (spec Section 9). The first is the default.
-    'product_units' => ['Piece', 'Pack', 'Carton', 'Crate', 'Bottle', 'Can', 'Bag', 'kg', 'Litre'],
+    'product_units' => ['Piece', 'Pack', 'Carton', 'Crate', 'Cases', 'Bottle', 'Can', 'Bag', 'kg', 'Litre'],
 
     // Bulk-sale units for crate/pack/unit pricing tiers (spec Section 9).
     'bulk_units' => ['Pack', 'Carton', 'Crate', 'Dozen', 'Case'],

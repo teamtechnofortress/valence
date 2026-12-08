@@ -15,7 +15,7 @@ class TenancyAndScopeTest extends TestCase
     {
         $a = $this->registerBusiness();
         $b = $this->registerBusiness();
-        $bRole = $this->role($b, 'Cashier');
+        $bRole = $this->role($b, 'Accountant');
         $bMember = $this->addMember($b, 'Staff');
 
         $o = $this->signedIn($a);
@@ -28,7 +28,7 @@ class TenancyAndScopeTest extends TestCase
         $o->delete("/users/{$bMember->id}")->assertNotFound();
 
         $this->assertNotSame('Hacked', $bMember->fresh()->name);
-        $this->assertSame(12, $this->role($b, 'Cashier')->permissionCount(), 'B\'s role untouched');
+        $this->assertSame(12, $this->role($b, 'Accountant')->permissionCount(), 'B\'s role untouched');
         $this->assertSame(1, Store::withoutGlobalScope('business')->where('business_id', $b->business_id)->count(), 'B\'s store not deleted');
     }
 
@@ -36,7 +36,7 @@ class TenancyAndScopeTest extends TestCase
     {
         $a = $this->registerBusiness(['business_name' => 'Alpha Drinks']);
         $b = $this->registerBusiness(['business_name' => 'Beta Drinks']);
-        $this->addMember($b, 'Cashier', ['name' => 'Beta Cashier']);
+        $this->addMember($b, 'Accountant', ['name' => 'Beta Cashier']);
 
         $o = $this->signedIn($a);
         $o->get('/users')->assertOk()->assertSee($a->name)->assertDontSee('Beta Cashier');
@@ -49,8 +49,8 @@ class TenancyAndScopeTest extends TestCase
     {
         $a = $this->registerBusiness();
         $b = $this->registerBusiness();
-        $this->assertSame(2, Role::withoutGlobalScope('business')->where('name', 'Cashier')->count());
-        $this->signedIn($a)->post('/roles', ['name' => 'Cashier', 'permissions' => []])->assertSessionHasErrors('name');
+        $this->assertSame(2, Role::withoutGlobalScope('business')->where('name', 'Accountant')->count());
+        $this->signedIn($a)->post('/roles', ['name' => 'Accountant', 'permissions' => []])->assertSessionHasErrors('name');
     }
 
     public function test_excluded_modules_have_no_routes_menus_or_permissions(): void

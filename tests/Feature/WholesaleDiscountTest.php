@@ -34,7 +34,7 @@ class WholesaleDiscountTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'Africa/Lagos'));
         $this->owner = $this->registerBusiness();
-        $this->cashier = $this->addMember($this->owner, 'Cashier');
+        $this->cashier = $this->addMember($this->owner, 'Accountant');
         $this->malt = Product::create(['business_id' => $this->owner->business_id, 'name' => 'Malt 33cl', 'sku' => 'MALT', 'unit' => 'Bottle',
             'cost' => 30000, 'selling_price' => 40000, 'stock' => 4800, 'allow_bulk_sale' => true]);
         $this->crate = BulkPrice::create(['business_id' => $this->owner->business_id, 'product_id' => $this->malt->id,

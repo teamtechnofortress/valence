@@ -24,10 +24,6 @@
       <button type="button" class="btn" id="scan-clear">Clear</button>
       <span class="badge ok" id="scan-status" role="status">Ready</span>
     </div>
-    <div class="tabs">
-      <button type="button" class="tab active" data-tab="product">Products</button>
-      <button type="button" class="tab" data-tab="service">Services</button>
-    </div>
     <div class="pos-row">
       <select id="category" aria-label="Category" style="max-width:220px"></select>
       <input type="text" id="search" placeholder="Search by name, SKU or barcode" autocomplete="off">
@@ -51,7 +47,15 @@
       <button type="button" class="btn sm" id="customer-save">Save</button>
     </div>
 
-    <div class="pos-row between"><b>Cart</b><button type="button" class="btn sm" id="empty">Empty</button></div>
+    <div class="pos-row between cart-head">
+      <b>Cart <span class="badge off" id="loaded" hidden>Saved sale</span></b>
+      <span class="cart-actions">
+        <button type="button" class="btn sm" id="save">💾 Save</button>
+        <button type="button" class="btn sm" id="load">📂 Load <span id="saved-count"></span></button>
+        <button type="button" class="btn sm" id="preview" aria-label="Preview cart" title="Preview cart">👁</button>
+        <button type="button" class="btn sm" id="empty" aria-label="Delete cart" title="Delete cart">🗑</button>
+      </span>
+    </div>
     <div id="lines"></div>
 
     <div class="pos-row">
@@ -63,12 +67,14 @@
     <input type="text" id="note" placeholder="Sale note (optional)" maxlength="1000">
 
     <dl class="totals">
+      <dt><b>Total items</b></dt><dd><b id="t-items"></b></dd>
       <dt>Subtotal</dt><dd id="t-sub"></dd>
       <dt>Discount</dt><dd id="t-disc"></dd>
       <dt id="t-taxlabel">Tax</dt><dd id="t-tax"></dd>
       <dt class="grand">Total</dt><dd class="grand" id="t-total"></dd>
     </dl>
 
+    <div id="pay">
     <div class="pos-row"><label for="method" class="pos-label">Payment</label><select id="method"></select></div>
     <div class="pos-row" id="deposit-row" hidden><label class="pos-label" for="deposit-method">Paid by</label><select id="deposit-method"></select></div>
     <div class="pos-row" id="paid-row"><label class="pos-label" for="paid">Amount paid</label><input type="text" id="paid" inputmode="decimal" placeholder="Exact amount"></div>
@@ -85,6 +91,9 @@
       <input type="date" id="sale-date" hidden>
     </div>
 
+    </div>
+
+    <p class="banner info" id="save-note" hidden>Press Save. The Accountant loads the sale, takes payment and completes it.</p>
     <div class="banner error" id="error" role="alert" hidden></div>
     <button type="button" class="btn primary pos-complete" id="complete">Complete Sale</button>
   </section>
@@ -99,6 +108,23 @@
     <div class="pos-row"><button type="button" class="btn" id="m-minus">−</button><input type="text" id="m-qty" inputmode="decimal"><button type="button" class="btn" id="m-plus">+</button></div>
     <p><b id="m-price"></b> <span class="muted small" id="m-stock"></span></p>
     <div class="actions"><button type="button" class="btn primary" id="m-add">Add to Cart</button><button type="button" class="btn" id="m-cancel">Cancel</button></div>
+  </div>
+</div>
+
+<div class="pos-modal" id="saved-modal" hidden>
+  <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="s-title">
+    <h2 id="s-title">Saved sales</h2>
+    <div id="saved-list"></div>
+    <div class="actions"><button type="button" class="btn" data-close="saved-modal">Close</button></div>
+  </div>
+</div>
+
+<div class="pos-modal" id="preview-modal" hidden>
+  <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="p-title">
+    <h2 id="p-title">Cart preview</h2>
+    <p class="muted" id="p-who"></p>
+    <div id="preview-body"></div>
+    <div class="actions"><button type="button" class="btn" data-close="preview-modal">Close</button></div>
   </div>
 </div>
 
