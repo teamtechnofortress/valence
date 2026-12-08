@@ -58,11 +58,15 @@
     @endif
     <label for="terms">Terms on the delivery note</label><input type="text" id="terms" name="terms" value="{{ old('terms', $invoice->terms) }}" maxlength="500">
   @endif
+  <label for="pay_to">Account to pay into</label>
   @if($accounts)
-    <label for="pay_to">Account to pay into</label>
     <select id="pay_to" name="pay_to"><option value="">Show all accounts</option>
       @foreach($accounts as $label => $account)<option value="{{ $label }}" @selected(old('pay_to', $invoice->pay_to) === $label)>{{ $label }} · {{ $account['number'] }}</option>@endforeach
     </select>
+    @can('settings.edit')<p class="help"><a href="{{ route('invoices.accounts') }}" target="_blank">Edit Payment Accounts</a></p>@endcan
+  @else
+    <p class="help">No bank details saved yet, so this invoice will not say where to pay.
+      @can('settings.edit')<a href="{{ route('invoices.accounts') }}">Add Payment Accounts</a>@else Ask the owner to add them.@endcan</p>
   @endif
   <label for="notes">Notes</label><textarea id="notes" name="notes" rows="2" maxlength="1000">{{ old('notes', $invoice->notes) }}</textarea>
 
