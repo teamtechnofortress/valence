@@ -72,8 +72,10 @@ class SavedSaleController extends Controller
         return response()->json(['id' => $saved->id, 'waiting' => SavedSale::visibleTo($user)->count()], 201);
     }
 
+    /** Only the owner deletes: not whoever takes payment, nor whoever saved it. */
     public function destroy(Request $request, int $saved)
     {
+        abort_unless($request->user()->isOwner(), 403, 'Only the owner can delete a saved sale.');
         $saved = SavedSale::visibleTo($request->user())->findOrFail($saved);
         $saved->delete();
         ActivityLogger::log('delete', 'Sales', 'Deleted a saved sale of '.Money::format($saved->total), $request->user());

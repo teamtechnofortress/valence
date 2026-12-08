@@ -388,8 +388,10 @@
     $('preview-modal').hidden = false;
   }
   function deleteCart() {
-    if (busy || !window.confirm(savedId ? 'Delete this saved sale for good?' : 'Delete everything in the cart?')) return;
-    if (!savedId) return reset();
+    var forGood = savedId && T.canDelete;
+    if (busy || !window.confirm(forGood ? 'Delete this saved sale for good?'
+      : savedId ? 'Clear the screen? The saved sale stays in the list.' : 'Delete everything in the cart?')) return;
+    if (!forGood) return reset();
     post(T.urls.saved + '/' + savedId, {}, 'DELETE').then(function (res) { reset(); showCount(res.waiting); })
       .catch(function (e) { showError(e.message); });
   }

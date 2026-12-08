@@ -90,6 +90,7 @@ class PosController extends Controller
                 'layout' => $get('display_mode'),
                 'savedCount' => SavedSale::visibleTo($user)->count(),
                 'load' => $open?->forTill(),
+                'canDelete' => $user->isOwner(),
                 // Without "create sales" the saved cart can only be paid for, not changed.
                 'locked' => ! $user->hasPermission('sales.create'),
                 'token' => (string) Str::uuid(),

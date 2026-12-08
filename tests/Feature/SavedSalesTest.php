@@ -85,7 +85,13 @@ class SavedSalesTest extends TestCase
         $this->get("/sales/saved/{$id}")->assertRedirect('/sales/saved');
 
         $second = $this->signedIn($keeper)->postJson('/pos/saved', ['items' => $items])->json('id');
-        $this->signedIn($accountant)->delete("/pos/saved/{$second}")->assertRedirect('/sales/saved');
+        // Only the owner deletes.
+        $this->signedIn($accountant)->get('/sales/saved')->assertSee('View &amp; Complete', false)->assertDontSee('Delete');
+        $this->delete("/pos/saved/{$second}")->assertForbidden();
+        $this->signedIn($keeper)->deleteJson("/pos/saved/{$second}")->assertForbidden();
+        $this->assertSame(1, SavedSale::count());
+        $this->signedIn($owner)->get('/sales/saved')->assertSee('Delete');
+        $this->delete("/pos/saved/{$second}")->assertRedirect('/sales/saved');
         $this->assertSame(0, SavedSale::count());
     }
 

@@ -14,8 +14,10 @@
         <td class="right">{{ $sale->itemCount() }}</td>
         <td class="right"><b>{{ money($sale->total) }}</b></td>
         <td class="right" style="white-space:nowrap">
-          <a class="btn sm primary" href="{{ route('sales.waiting.open', $sale->id) }}">Complete Sale</a>
+          <a class="btn sm primary" href="{{ route('sales.waiting.open', $sale->id) }}">View &amp; Complete</a>
+          @if(auth()->user()->isOwner())
           <form method="POST" action="{{ route('sales.saved.destroy', $sale->id) }}" style="display:inline" onsubmit="return confirm('Delete this saved sale for good?')">@csrf @method('DELETE')<button class="btn sm danger">Delete</button></form>
+          @endif
         </td>
       </tr>
     @empty
