@@ -10,11 +10,11 @@
 <div class="page-head"><h1>Record a Crate Return</h1><a class="btn" href="{{ route('crates.index') }}">Back</a></div>
 
 @if($holding->isEmpty())
-  <div class="card" style="max-width:620px"><p>No customer owes any crates, so there is nothing to return.</p></div>
+  <div class="card" style="max-width:620px"><p>No salesman owes any crates, so there is nothing to return.</p></div>
 @else
 <form class="card" style="max-width:620px" method="POST" action="{{ route('crates.return.store') }}">@csrf
   <input type="hidden" name="token" value="{{ old('token', $token) }}">
-  <label for="customer_id">Customer <span class="req">*</span></label>
+  <label for="customer_id">Salesman <span class="req">*</span></label>
   <select id="customer_id" name="customer_id" required>
     <option value="">Choose…</option>
     @foreach($customers as $row)<option value="{{ $row->customer_id }}" @selected($customer === (int) $row->customer_id)>{{ $row->customer->name }}</option>@endforeach
@@ -29,7 +29,7 @@
     <div><label for="returned">Quantity returned</label><input type="number" id="returned" name="returned" min="0" step="1" value="{{ old('returned') }}" placeholder="0"></div>
     <div><label for="damaged">Quantity damaged</label><input type="number" id="damaged" name="damaged" min="0" step="1" value="{{ old('damaged') }}" placeholder="0"></div>
   </div>
-  <p class="help">Count damaged crates only under “damaged”, not under “returned” as well. Both come off what the customer owes.</p>
+  <p class="help">Count damaged crates only under “damaged”, not under “returned” as well. Both come off what the salesman owes.</p>
   <label for="entry_date">Date <span class="req">*</span></label><input type="date" id="entry_date" name="entry_date" value="{{ old('entry_date', $today) }}" max="{{ $today }}" required>
   <label for="note">Note</label><input type="text" id="note" name="note" value="{{ old('note') }}" maxlength="500">
   <div class="actions"><button class="btn primary">Save Return</button></div>

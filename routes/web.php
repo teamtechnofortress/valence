@@ -139,10 +139,12 @@ Route::middleware('auth')->group(function () {
 
         // POS checkout (Section 7)
         Route::get('/sales/create', [PosController::class, 'create'])->middleware('permission:sales.create')->name('sales.create');
+        Route::get('/sales/saved', [SavedSaleController::class, 'waiting'])->middleware('permission:sales.complete')->name('sales.waiting');
+        Route::get('/sales/saved/{saved}', [PosController::class, 'create'])->middleware('permission:sales.complete')->whereNumber('saved')->name('sales.waiting.open');
         Route::post('/sales', [PosController::class, 'store'])->middleware('permission:sales.complete')->name('sales.store');
         Route::get('/pos/saved', [SavedSaleController::class, 'index'])->middleware('permission:sales.create')->name('sales.saved');
         Route::post('/pos/saved', [SavedSaleController::class, 'store'])->middleware('permission:sales.create')->name('sales.saved.store');
-        Route::delete('/pos/saved/{saved}', [SavedSaleController::class, 'destroy'])->middleware('permission:sales.create')->whereNumber('saved')->name('sales.saved.destroy');
+        Route::delete('/pos/saved/{saved}', [SavedSaleController::class, 'destroy'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('sales.saved.destroy');
         Route::post('/pos/customers', [PosController::class, 'storeCustomer'])->middleware('permission:customers.create')->name('sales.customer');
         Route::post('/pos/authorization-code', [PosController::class, 'sendCode'])->middleware(['permission:sales.complete', 'throttle:5,1'])->name('sales.code');
         Route::get('/sales/{sale}/receipt', [PosController::class, 'receipt'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt');

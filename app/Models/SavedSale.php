@@ -24,6 +24,25 @@ class SavedSale extends Model
         }
     }
 
+    /** What the till needs to put this cart back on screen. */
+    public function forTill(): array
+    {
+        return [
+            'id' => $this->id,
+            'total' => $this->total,
+            'by' => $this->user->name,
+            'at' => fmt_datetime($this->updated_at),
+            'customer' => $this->customer?->only('id', 'name', 'phone', 'status', 'type', 'price_group', 'store_credit'),
+            'cart' => $this->cart,
+        ];
+    }
+
+    /** Quantities added up, as the till counts them. */
+    public function itemCount(): float
+    {
+        return round(array_sum(array_map(fn ($i) => (float) str_replace(',', '', (string) $i['qty']), $this->cart['items'])), 3);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

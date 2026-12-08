@@ -25,7 +25,7 @@
 </form>
 @endif
 <p class="help">The deposit is only noted here for now. It is not added to any sale.</p>
-<p class="help">Then open each returnable drink under Products and pick its crate type. Crates are counted only for those drinks, when sold by the crate to a named customer.</p>
+<p class="help">Then open each returnable drink under Products and pick its crate type. Crates are counted only for those drinks, when sold by the crate to a salesman.</p>
 @if($untracked->isNotEmpty())
 <div class="banner info">Sold by the crate but with no crate type, so their crates are not counted:
   @foreach($untracked as $product)@can('products.edit')<a href="{{ route('products.edit', $product) }}">{{ $product->name }}</a>@else{{ $product->name }}@endcan{{ $loop->last ? '.' : ', ' }}@endforeach</div>

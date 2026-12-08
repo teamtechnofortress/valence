@@ -72,7 +72,7 @@ class CrateController extends Controller
             'entry_date' => ['required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
-            'customer_id.required' => 'Choose the customer.', 'crate_type_id.required' => 'Choose the crate type.',
+            'customer_id.required' => 'Choose the salesman.', 'crate_type_id.required' => 'Choose the crate type.',
             'returned.integer' => 'Crates are counted in whole numbers.', 'damaged.integer' => 'Crates are counted in whole numbers.',
         ]) + ['note' => null, 'returned' => 0, 'damaged' => 0];
 

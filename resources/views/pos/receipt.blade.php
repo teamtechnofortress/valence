@@ -30,6 +30,7 @@
 <div class="tools">
   <button type="button" onclick="window.print()">Print receipt</button>
   @can('sales.create')<a href="{{ route('sales.create') }}">New Sale</a>@endcan
+  @can('sales.complete')<a href="{{ route('sales.waiting') }}">Saved Sales</a>@endcan
 </div>
 
 <div class="receipt">

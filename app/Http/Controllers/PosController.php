@@ -25,9 +25,13 @@ class PosController extends Controller
 {
     public function __construct(private Settings $settings, private Checkout $checkout) {}
 
-    public function create(Request $request, AuthorizationCodes $codes)
+    public function create(Request $request, AuthorizationCodes $codes, ?int $saved = null)
     {
         $user = $request->user();
+        $open = $saved ? SavedSale::visibleTo($user)->with(['user', 'customer'])->find($saved) : null;
+        if ($saved && ! $open) {
+            return redirect()->route('sales.waiting')->with('error', 'That saved sale was already completed or deleted.');
+        }
         $bid = $user->business_id;
         $get = fn (string $key) => $this->settings->get($bid, $key);
         $bulk = (bool) $get('bulk_sale');
@@ -85,6 +89,9 @@ class PosController extends Controller
                 'timezone' => $zone,
                 'layout' => $get('display_mode'),
                 'savedCount' => SavedSale::visibleTo($user)->count(),
+                'load' => $open?->forTill(),
+                // Without "create sales" the saved cart can only be paid for, not changed.
+                'locked' => ! $user->hasPermission('sales.create'),
                 'token' => (string) Str::uuid(),
                 'urls' => [
                     'complete' => route('sales.store'),
@@ -98,6 +105,8 @@ class PosController extends Controller
 
     public function store(Request $request)
     {
+        $this->keepToTheSavedSale($request);
+
         $input = $request->validate([
             'token' => ['required', 'string', 'max:64'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
@@ -141,6 +150,30 @@ class PosController extends Controller
             'number' => $sale->number,
             'receipt' => route('sales.receipt', ['sale' => $sale, 'new' => 1]),
         ], 201);
+    }
+
+    /** Someone who may not create sales gets exactly what was saved, whatever the screen sends. */
+    private function keepToTheSavedSale(Request $request): void
+    {
+        $user = $request->user();
+        if ($user->hasPermission('sales.create')) {
+            return;
+        }
+        $saved = SavedSale::visibleTo($user)->find($request->integer('saved_id'));
+        if (! $saved) {
+            // The same completion sent twice finds its sale already made.
+            if (Sale::where('client_token', (string) $request->input('token'))->exists()) {
+                return;
+            }
+            throw ValidationException::withMessages(['saved_id' => 'Open a sale from Saved Sales. This one was already completed or deleted.']);
+        }
+        $request->merge([
+            'items' => $saved->cart['items'],
+            'customer_id' => $saved->customer_id,
+            'discount_type' => $saved->cart['discount_type'] ?? 'percent',
+            'discount_value' => $saved->cart['discount_value'] ?? null,
+            'note' => $saved->cart['note'] ?? null,
+        ]);
     }
 
     public function storeCustomer(Request $request)

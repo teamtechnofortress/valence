@@ -200,7 +200,7 @@ class CratesTest extends TestCase
 
         // The balance is printed on the invoice and the delivery note.
         $note = $invoice->deliveryNote()->withoutGlobalScopes()->first();
-        $line = 'Empty crates held by this customer: 7 × 24-bottle crate';
+        $line = 'Empty crates held by this salesman: 7 × 24-bottle crate';
         foreach (["/invoices/{$invoice->id}", "/invoices/{$invoice->id}/print", "/delivery-notes/{$note->id}", "/delivery-notes/{$note->id}/print"] as $url) {
             $this->flushSession();
             $this->assertStringContainsString($line, $this->text($url), $url);

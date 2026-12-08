@@ -14,6 +14,7 @@ return [
     ]],
     ['section' => 'SALES', 'items' => [
         ['label' => 'New Sale', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],
+        ['label' => 'Saved Sales', 'route' => 'sales.waiting', 'uri' => '/sales/saved', 'permission' => 'sales.complete', 'icon' => '⏸', 'phase' => null],
         ['label' => 'Sales History', 'route' => 'sales.index', 'uri' => '/sales', 'permission' => 'sales.view', 'icon' => '≡', 'phase' => null],
         ['label' => 'Returns & Cancellations', 'route' => 'sales.returns', 'uri' => '/sales/returns', 'permission' => 'returns.view', 'icon' => '↩', 'phase' => null],
         ['label' => 'Credit Sales & Debts', 'route' => 'credits.index', 'uri' => '/credits', 'permission' => 'credits.view', 'icon' => '₦', 'phase' => null],

@@ -121,7 +121,7 @@ return [
     | Seeded roles (spec Section 4). Owner is a locked system role: always has
     | every permission, present and future. The others are system roles (cannot
     | be deleted) whose permissions an Owner may edit.
-    | Accountant = 12 and Staff = 8 permissions, matching the counts observed in the
+    | Accountant = 11 (the observed 12 without creating sales, client's rule) and Staff = 8, as observed in the
     | live account. Store Keeper = 23: the observed 17 plus saving sales, returns, deliveries and crate returns (client's rules). Manager is "near-full" — everything except the
     | ownership actions listed in `except`.
     */
@@ -142,9 +142,9 @@ return [
             ],
         ],
         'Accountant' => [
-            'description' => 'Takes payment: create, load and complete sales, view own sales. No price alteration by default.',
+            'description' => 'Takes payment: completes saved sales, views own sales. Cannot create a new sale.',
             'permissions' => [
-                'dashboard.view', 'sales.create', 'sales.complete', 'sales.view',
+                'dashboard.view', 'sales.complete', 'sales.view',
                 'products.view', 'categories.view', 'brands.view', 'services.view',
                 'customers.view', 'customers.create',
                 'registers.view', 'registers.manage',

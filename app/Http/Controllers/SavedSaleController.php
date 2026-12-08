@@ -10,22 +10,23 @@ use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** Save and Load at the till: the store keeper saves a cart, the accountant loads and completes it. */
+/** Saved sales: the store keeper saves a cart at the till, the accountant opens and completes it. */
 class SavedSaleController extends Controller
 {
-    private const CUSTOMER = ['id', 'name', 'phone', 'status', 'type', 'price_group', 'store_credit'];
-
     public function index(Request $request)
     {
-        return response()->json(SavedSale::visibleTo($request->user())->with(['user', 'customer'])->orderBy('id')->get()
-            ->map(fn (SavedSale $saved) => [
-                'id' => $saved->id,
-                'total' => $saved->total,
-                'by' => $saved->user->name,
-                'at' => fmt_datetime($saved->updated_at),
-                'customer' => $saved->customer?->only(self::CUSTOMER),
-                'cart' => $saved->cart,
-            ]));
+        return response()->json($this->saved($request)->map->forTill());
+    }
+
+    /** Saved Sales in the menu: what is waiting to be paid for. */
+    public function waiting(Request $request)
+    {
+        return view('pos.saved', ['sales' => $this->saved($request)]);
+    }
+
+    private function saved(Request $request)
+    {
+        return SavedSale::visibleTo($request->user())->with(['user', 'customer'])->orderBy('id')->get();
     }
 
     public function store(Request $request, Checkout $checkout)
@@ -76,6 +77,10 @@ class SavedSaleController extends Controller
         $saved = SavedSale::visibleTo($request->user())->findOrFail($saved);
         $saved->delete();
         ActivityLogger::log('delete', 'Sales', 'Deleted a saved sale of '.Money::format($saved->total), $request->user());
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('sales.waiting')->with('success', 'Saved sale deleted.');
+        }
 
         return response()->json(['waiting' => SavedSale::visibleTo($request->user())->count()]);
     }

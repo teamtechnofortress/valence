@@ -160,12 +160,14 @@
       var price = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Unit price',
         value: l.priceText !== null ? l.priceText : (l.price / 100).toFixed(2),
         oninput: function () { l.priceText = this.value; l.price = kobo(this.value); total.textContent = money(lineTotal(l)); renderTotals(); } });
-      if (!T.canPrice) price.readOnly = true;
+      if (!T.canPrice || T.locked) price.readOnly = true;
+      qty.readOnly = T.locked;
+      var remove = el('button', { type: 'button', class: 'btn sm danger', text: '✕', 'aria-label': 'Remove ' + l.name,
+        onclick: function () { cart.splice(i, 1); renderCart(); } });
+      if (T.locked) remove.style.visibility = 'hidden';
       box.appendChild(el('div', { class: 'line' }, [
         el('div', { class: 'line-name' }, [el('b', { text: l.name }), el('span', { class: 'muted small', text: l.detail })]),
-        qty, price, total,
-        el('button', { type: 'button', class: 'btn sm danger', text: '✕', 'aria-label': 'Remove ' + l.name,
-          onclick: function () { cart.splice(i, 1); renderCart(); } })
+        qty, price, total, remove
       ]));
     });
     renderTotals();
@@ -336,7 +338,8 @@
     var before = cart, lines = saved.cart.items.map(rebuild);
     if (lines.indexOf(null) > -1) {
       cart = before; renderCart(); $('saved-modal').hidden = true;
-      return showError('An item in that saved sale is not on this screen. Reload the page and load it again.');
+      return showError(T.locked ? 'An item in this sale can no longer be sold. Ask the Store Keeper to save the sale again.'
+        : 'An item in that saved sale is not on this screen. Reload the page and load it again.');
     }
     reset();
     cart = lines; savedId = saved.id;
@@ -492,4 +495,12 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) window.location.reload(); });
 
   fillCategories(); renderTiles(); renderCustomers(); renderCart(); syncPayment();
+
+  // Paying for a saved sale: the cart is there to be read, not changed.
+  if (T.locked) {
+    ['customer-search', 'customer-new', 'save', 'load', 'empty', 'discount-help'].forEach(function (id) { $(id).hidden = true; });
+    $('customer').disabled = $('buyer-type').disabled = $('discount-type').disabled = true;
+    $('discount').readOnly = $('note').readOnly = true;
+  }
+  if (T.load) loadSaved(T.load);
 })();

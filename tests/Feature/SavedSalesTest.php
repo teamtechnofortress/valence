@@ -12,6 +12,13 @@ use Tests\TestCase;
 /** Client's flow: the store keeper makes up a sale and saves it; the accountant loads and completes it. */
 class SavedSalesTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The real Accountant role, as the client wants it.
+        config(['permissions.roles.Accountant.permissions' => array_values(array_diff(config('permissions.roles.Accountant.permissions'), ['sales.create']))]);
+    }
+
     public function test_a_store_keeper_saves_a_sale_and_the_accountant_completes_it_once(): void
     {
         config(['wholesale.defaults.tax_active' => false]);
@@ -30,7 +37,7 @@ class SavedSalesTest extends TestCase
         $this->postJson('/sales', ['token' => (string) Str::uuid(), 'items' => $items, 'method' => 'Cash', 'expected_total' => 1700000])
             ->assertForbidden();
 
-        $this->signedIn($accountant)->getJson('/pos/saved')->assertOk()->assertJsonPath('0.id', $id)->assertJsonPath('0.by', $keeper->name);
+        $this->signedIn($accountant)->get('/sales/saved')->assertOk()->assertSee($keeper->name)->assertSee("/sales/saved/{$id}", false);
         $pay = fn () => $this->postJson('/sales', ['token' => (string) Str::uuid(), 'saved_id' => $id, 'items' => $items,
             'method' => 'Moniepoint - Valence 1', 'expected_total' => 1700000]);
         $pay()->assertCreated();
@@ -41,6 +48,45 @@ class SavedSalesTest extends TestCase
         // A second till still holding the same saved cart gets nothing sold.
         $pay()->assertStatus(422)->assertJsonValidationErrors('saved_id');
         $this->assertSame(1, Sale::count());
+    }
+
+    public function test_the_accountant_cannot_create_or_change_a_sale(): void
+    {
+        config(['wholesale.defaults.tax_active' => false]);
+        $owner = $this->registerBusiness();
+        $keeper = $this->addMember($owner, 'Store Keeper');
+        $accountant = $this->addMember($owner, 'Accountant');
+        $this->signedIn($owner);
+        $product = Product::create(['business_id' => $owner->business_id, 'store_id' => $owner->store()?->id, 'name' => 'Malt', 'sku' => 'MALT', 'unit' => 'Cases',
+            'selling_price' => 850000, 'cost' => 720000, 'stock' => 10, 'status' => 'active']);
+        $items = [['type' => 'product', 'id' => $product->id, 'qty' => '2']];
+
+        $this->signedIn($accountant)->get('/sales/create')->assertForbidden();
+        $this->postJson('/pos/saved', ['items' => $items])->assertForbidden();
+        $this->postJson('/sales', ['token' => (string) Str::uuid(), 'items' => $items, 'method' => 'Cash', 'expected_total' => 1700000])
+            ->assertStatus(422)->assertJsonValidationErrors('saved_id');
+        $this->get('/sales/saved')->assertOk()->assertSee('No saved sales are waiting')->assertSee('Saved Sales')->assertDontSee('New Sale');
+
+        $id = $this->signedIn($keeper)->postJson('/pos/saved', ['items' => $items])->json('id');
+        $this->get('/sales/saved')->assertForbidden();
+
+        $this->signedIn($accountant)->get('/sales/saved')->assertSee($keeper->name)->assertSee('₦17,000.00');
+        $this->get("/sales/saved/{$id}")->assertOk()->assertSee('"locked":true', false);
+
+        // Whatever the screen sends, what is sold is what the store keeper saved.
+        $token = (string) Str::uuid();
+        $tampered = ['token' => $token, 'saved_id' => $id, 'items' => [['type' => 'product', 'id' => $product->id, 'qty' => '5']],
+            'discount_type' => 'amount', 'discount_value' => '100', 'method' => 'Cash', 'expected_total' => 1700000];
+        $this->postJson('/sales', $tampered)->assertCreated();
+        $this->assertSame(1700000, Sale::first()->total);
+        $this->assertSame('8.000', (string) $product->fresh()->stock);
+        $this->postJson('/sales', $tampered)->assertCreated(); // sent twice, sold once
+        $this->assertSame(1, Sale::count());
+        $this->get("/sales/saved/{$id}")->assertRedirect('/sales/saved');
+
+        $second = $this->signedIn($keeper)->postJson('/pos/saved', ['items' => $items])->json('id');
+        $this->signedIn($accountant)->delete("/pos/saved/{$second}")->assertRedirect('/sales/saved');
+        $this->assertSame(0, SavedSale::count());
     }
 
     public function test_only_the_clients_payment_methods_are_offered(): void

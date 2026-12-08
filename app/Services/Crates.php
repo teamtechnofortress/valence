@@ -125,7 +125,7 @@ class Crates
             return DB::transaction(function () use ($user, $input, $returned, $damaged, $type) {
                 // Hold the customer so two returns of the same crates are checked one after the other.
                 $customer = Customer::withTrashed()->lockForUpdate()->find($input['customer_id'])
-                    ?? $this->fail('customer_id', 'That customer was not found.');
+                    ?? $this->fail('customer_id', 'That salesman was not found.');
 
                 $owed = $this->balance($customer->id, $type->id);
                 if ($returned + $damaged > $owed) {

@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>New Sale · {{ config('wholesale.brand') }}</title>
+  <title>{{ $till['load'] ? 'Complete Sale' : 'New Sale' }} · {{ config('wholesale.brand') }}</title>
   <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
   <link rel="stylesheet" href="{{ asset('css/pos.css') }}?v={{ filemtime(public_path('css/pos.css')) }}">
 </head>
 <body class="pos-body">
 <header class="pos-top">
-  <a class="btn sm" href="{{ route('home') }}">← Back</a>
+  <a class="btn sm" href="{{ $till['load'] ? route('sales.waiting') : route('home') }}">← Back</a>
   <b>{{ $store?->name }}</b>
   <span class="muted" id="clock"></span>
   <span style="flex:1"></span>
@@ -17,7 +17,7 @@
   @can('sales.view')<a class="btn sm" href="{{ route('sales.index') }}">View Sales</a>@endcan
 </header>
 
-<main class="pos">
+<main class="pos{{ $till['locked'] ? ' locked' : '' }}">
   <section class="pos-picker" aria-label="Products">
     <div class="pos-row">
       <input type="text" id="scan" placeholder="Scan barcode here…" autocomplete="off" autofocus>
@@ -93,7 +93,7 @@
 
     </div>
 
-    <p class="banner info" id="save-note" hidden>Press Save. The Accountant loads the sale, takes payment and completes it.</p>
+    <p class="banner info" id="save-note" hidden>Press Save. The Accountant opens it under Saved Sales, takes payment and completes it.</p>
     <div class="banner error" id="error" role="alert" hidden></div>
     <button type="button" class="btn primary pos-complete" id="complete">Complete Sale</button>
   </section>

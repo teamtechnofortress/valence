@@ -21,6 +21,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         // Sales carry no VAT by default; the tests keep it on so the tax arithmetic stays covered.
         config(['wholesale.defaults.tax_active' => true]);
+        // The client's Accountant only completes saved sales (see SavedSalesTest); other tests use them to ring up sales.
+        config(['permissions.roles.Accountant.permissions' => [...config('permissions.roles.Accountant.permissions'), 'sales.create']]);
     }
 
     /** Register a new business (Free plan) and return its Owner. */
