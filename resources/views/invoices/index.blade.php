@@ -4,7 +4,7 @@
 @php $value = fn ($key) => $filters[$key] ?? ''; @endphp
 <div class="page-head">
   <h1>Invoices</h1>
-  <div class="head-actions">@can('invoices.create')<a class="btn primary" href="{{ route('invoices.create') }}">Create Invoice</a>@endcan</div>
+  <div class="head-actions">@can('settings.edit')<a class="btn" href="{{ route('invoices.accounts') }}">Payment Accounts</a>@endcan @can('invoices.create')<a class="btn primary" href="{{ route('invoices.create') }}">Create Invoice</a>@endcan</div>
 </div>
 
 <div class="grid g4 stat-cards">

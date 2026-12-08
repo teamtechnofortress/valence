@@ -19,6 +19,15 @@
   @include('invoices._lines')
   @include('crates._owed', ['customerId' => $invoice->customer_id])
   @if($invoice->notes)<p style="white-space:pre-line">{{ $invoice->notes }}</p>@endif
+  @if($accounts)
+    <div class="pay-to">
+      <b>Pay into{{ count($accounts) > 1 ? ' any of these accounts' : '' }}</b>
+      <table>
+        <thead><tr><th>Name on account</th><th>Account number</th><th>Bank name</th></tr></thead>
+        <tbody>@foreach($accounts as $account)<tr><td>{{ $account['name'] }}</td><td><b>{{ $account['number'] }}</b></td><td>{{ $account['bank'] }}</td></tr>@endforeach</tbody>
+      </table>
+    </div>
+  @endif
   @if($instructions)<footer><b>Payment instructions</b>
 {{ $instructions }}</footer>@endif
 @endsection

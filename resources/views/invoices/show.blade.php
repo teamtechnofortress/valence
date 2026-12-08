@@ -11,7 +11,9 @@
   $share = "{$business->name}\nInvoice {$invoice->number}\n{$invoice->customer->name}\n"
       .$lines->map(fn ($l) => (float) $l['quantity'].' × '.$l['name'].($l['bulk_unit'] ? " ({$l['bulk_unit']})" : '').' — '.money($l['line_total']))->implode("\n")
       .($sums ? "\nTotal: ".money($sums['total']) : '').($sale ? "\nBalance due: ".money($owed) : '')
-      ."\nDue: ".$day($invoice->due_date).($instructions ? "\n\n{$instructions}" : '');
+      ."\nDue: ".$day($invoice->due_date)
+      .($accounts ? "\n\nPay into:\n".collect($accounts)->map(fn ($a) => "{$a['bank']} · {$a['number']} · {$a['name']}")->implode("\n") : '')
+      .($instructions ? "\n\n{$instructions}" : '');
 @endphp
 <div class="page-head">
   <h1>{{ $invoice->number }} <span class="badge {{ $tone }}">{{ $word }}</span></h1>
@@ -64,6 +66,15 @@
   <h2>Payments</h2>
   <table><thead><tr><th>Date</th><th>Method</th><th class="right">Amount</th></tr></thead><tbody>
     @foreach($sale->credit->payments->sortByDesc('id') as $payment)<tr><td>{{ fmt_datetime($payment->paid_at) }}</td><td>{{ $payment->method }}</td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
+  </tbody></table>
+</div>
+@endif
+
+@if($accounts)
+<div class="card table-scroll">
+  <h2>Pay into</h2>
+  <table><thead><tr><th>Name on account</th><th>Account number</th><th>Bank name</th></tr></thead><tbody>
+    @foreach($accounts as $account)<tr><td>{{ $account['name'] }}</td><td><b>{{ $account['number'] }}</b></td><td>{{ $account['bank'] }}</td></tr>@endforeach
   </tbody></table>
 </div>
 @endif

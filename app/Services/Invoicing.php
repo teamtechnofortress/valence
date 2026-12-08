@@ -117,7 +117,8 @@ class Invoicing
                 $this->fail('due_date', 'The due date cannot be before the invoice date.');
             }
             DB::transaction(function () use ($invoice, $data) {
-                $invoice->update(['order_channel' => $data['order_channel'], 'due_date' => $data['due_date'], 'notes' => $data['notes']]);
+                $invoice->update(['order_channel' => $data['order_channel'], 'due_date' => $data['due_date'], 'notes' => $data['notes'],
+                    'pay_to' => array_key_exists('pay_to', $data) ? $data['pay_to'] : $invoice->pay_to]);
                 $invoice->sale->credit?->update(['due_date' => $data['due_date']]);
             });
         }
@@ -242,6 +243,7 @@ class Invoicing
             'delivery_address' => $data['delivery_address'],
             'terms' => $data['terms'],
             'notes' => $data['notes'],
+            'pay_to' => $data['pay_to'] ?? null,
         ];
     }
 

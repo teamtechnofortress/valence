@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
+use App\Services\InvoiceAccounts;
 use App\Services\Invoicing;
 use App\Services\Settings;
 use App\Services\WholesaleDiscount;
@@ -191,6 +192,7 @@ class InvoiceController extends Controller
             'business' => $user->business,
             'taxId' => $this->settings->get($user->business_id, 'tax_id'),
             'instructions' => $this->settings->get($user->business_id, 'payment_instructions'),
+            'accounts' => app(InvoiceAccounts::class)->forInvoice($user->business_id, $invoice->pay_to),
         ];
     }
 
@@ -230,6 +232,7 @@ class InvoiceController extends Controller
             'rows' => old('items', $rows ?: [['what' => '', 'qty' => '']]),
             'drivers' => $request->user()->hasPermission('deliveries.manage') ? Driver::where('is_active', true)->orderBy('name')->get() : collect(),
             'channels' => config('wholesale.order_channels'),
+            'accounts' => app(InvoiceAccounts::class)->filled($request->user()->business_id),
             'steps' => app(WholesaleDiscount::class)->get($request->user()->business_id)['tiers'],
             'tax' => $this->checkout->taxFor($request->user()->business_id),
             'token' => (string) Str::uuid(),
@@ -238,12 +241,13 @@ class InvoiceController extends Controller
 
     private function input(Request $request, ?Invoice $editing = null): array
     {
-        $full = ! $editing || $editing->isDraft(); // an issued invoice only takes channel, due date and notes
+        $full = ! $editing || $editing->isDraft(); // an issued invoice only takes channel, due date, account and notes
 
         $v = $request->validate([
             'order_channel' => ['required', Rule::in(config('wholesale.order_channels'))],
             'due_date' => ['required', 'date_format:Y-m-d'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'pay_to' => ['nullable', Rule::in(config('wholesale.invoice_accounts'))],
         ] + ($full ? [
             'token' => [$editing ? 'nullable' : 'required', 'string', 'max:40'],
             'customer_id' => ['required', 'integer'],

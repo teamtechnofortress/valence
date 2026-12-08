@@ -18,7 +18,6 @@ return [
         ['label' => 'Returns & Cancellations', 'route' => 'sales.returns', 'uri' => '/sales/returns', 'permission' => 'returns.view', 'icon' => '↩', 'phase' => null],
         ['label' => 'Credit Sales & Debts', 'route' => 'credits.index', 'uri' => '/credits', 'permission' => 'credits.view', 'icon' => '₦', 'phase' => null],
         ['label' => 'Invoices', 'route' => 'invoices.index', 'uri' => '/invoices', 'permission' => 'invoices.view', 'icon' => '▤', 'phase' => null],
-        ['label' => 'Salesman Accounts', 'route' => 'accounts.index', 'uri' => '/salesman-accounts', 'permission' => 'registers.manage', 'icon' => '⚖', 'phase' => null],
         ['label' => 'Cash Register', 'route' => 'registers.index', 'uri' => '/registers', 'permission' => 'registers.view', 'icon' => '▣', 'phase' => null],
     ]],
     ['section' => 'INVENTORY', 'items' => [
@@ -38,6 +37,7 @@ return [
     ]],
     ['section' => 'MANAGEMENT / REPORTS', 'items' => [
         ['label' => 'Salesmen', 'route' => 'customers.index', 'uri' => '/customers', 'permission' => 'customers.view', 'icon' => '☻', 'phase' => null],
+        ['label' => 'Drivers', 'route' => 'accounts.index', 'uri' => '/salesman-accounts', 'permission' => 'registers.manage', 'icon' => '⛟', 'phase' => null],
         ['label' => 'Expenses', 'route' => 'expenses.index', 'uri' => '/expenses', 'permission' => 'expenses.view', 'icon' => '⎘', 'phase' => null],
         ['label' => 'Reports', 'route' => 'reports.index', 'uri' => '/reports', 'permission' => 'reports.view', 'icon' => '▨', 'phase' => null],
     ]],

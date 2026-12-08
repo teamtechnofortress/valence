@@ -58,6 +58,12 @@
     @endif
     <label for="terms">Terms on the delivery note</label><input type="text" id="terms" name="terms" value="{{ old('terms', $invoice->terms) }}" maxlength="500">
   @endif
+  @if($accounts)
+    <label for="pay_to">Account to pay into</label>
+    <select id="pay_to" name="pay_to"><option value="">Show all accounts</option>
+      @foreach($accounts as $label => $account)<option value="{{ $label }}" @selected(old('pay_to', $invoice->pay_to) === $label)>{{ $label }} · {{ $account['number'] }}</option>@endforeach
+    </select>
+  @endif
   <label for="notes">Notes</label><textarea id="notes" name="notes" rows="2" maxlength="1000">{{ old('notes', $invoice->notes) }}</textarea>
 
   @if($needsCode)

@@ -374,4 +374,38 @@ class InvoicesTest extends TestCase
         $this->assertSame(192.0, $this->stock());
         $this->assertSame(0, $this->signedIn($other)->get('/invoices')->viewData('stats')['count']);
     }
+
+    public function test_payment_accounts_are_saved_and_shown_on_invoices(): void
+    {
+        $invoice = $this->invoice();
+        $rows = [
+            ['name' => 'Valence Drinks', 'number' => '81 2345 6789', 'bank' => 'Moniepoint MFB'],
+            ['name' => 'Valence Two', 'number' => '9012345678', 'bank' => 'Moniepoint MFB'],
+            ['name' => '', 'number' => '', 'bank' => ''],
+        ];
+
+        $this->signedIn($this->owner)->get('/invoices')->assertSee('Payment Accounts');
+        $this->signedIn($this->owner)->get('/invoices/payment-accounts')->assertOk()->assertSee('Moniepoint - Valence 5');
+        $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => $rows])->assertSessionHasNoErrors();
+
+        foreach (["/invoices/{$invoice->id}", "/invoices/{$invoice->id}/print"] as $page) {
+            $this->signedIn($this->owner)->get($page)->assertSee('8123456789')->assertSee('9012345678')->assertSee('Valence Drinks');
+        }
+
+        // One account chosen for an invoice that is already issued.
+        $this->signedIn($this->owner)->put("/invoices/{$invoice->id}", ['order_channel' => 'Phone', 'due_date' => '2026-12-10', 'pay_to' => 'Moniepoint - Valence 2'])
+            ->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertSee('9012345678')->assertDontSee('8123456789');
+
+        $chosen = $this->invoice(['pay_to' => 'Moniepoint - Valence 1']);
+        $this->assertSame('Moniepoint - Valence 1', $chosen->pay_to);
+    }
+
+    public function test_payment_account_details_must_be_complete(): void
+    {
+        $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => [['name' => 'Valence', 'number' => '', 'bank' => '']]])
+            ->assertSessionHasErrors('accounts.0.number');
+        $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => [['name' => 'Valence', 'number' => '12345', 'bank' => 'Moniepoint']]])
+            ->assertSessionHasErrors('accounts.0.number');
+    }
 }

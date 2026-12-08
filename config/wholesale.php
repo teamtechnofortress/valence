@@ -53,6 +53,9 @@ return [
     ],
 
     // Payment methods (client's list). Businesses may add custom ones in Settings.
+    // Bank accounts an invoice can ask to be paid into. Their details are typed in under Invoices → Payment Accounts.
+    'invoice_accounts' => ['Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5'],
+
     'payment_methods' => [
         'Cash', 'Bank Transfer',
         'Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5',

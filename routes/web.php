@@ -19,6 +19,7 @@ use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryNoteController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\InvoiceAccountController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\PosController;
@@ -201,6 +202,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/credit-payments/{payment}', [CreditController::class, 'removePayment'])->middleware('permission:credits.view')->whereNumber('payment')->name('credits.payments.remove');
 
         // Invoices and Delivery Notes (Section 8)
+        Route::get('/invoices/payment-accounts', [InvoiceAccountController::class, 'edit'])->middleware('permission:settings.edit')->name('invoices.accounts');
+        Route::put('/invoices/payment-accounts', [InvoiceAccountController::class, 'update'])->middleware('permission:settings.edit')->name('invoices.accounts.update');
         Route::get('/invoices', [InvoiceController::class, 'index'])->middleware('permission:invoices.view')->name('invoices.index');
         Route::get('/invoices/create', [InvoiceController::class, 'create'])->middleware('permission:invoices.create')->name('invoices.create');
         Route::post('/invoices', [InvoiceController::class, 'store'])->middleware('permission:invoices.create')->name('invoices.store');

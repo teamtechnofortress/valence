@@ -103,7 +103,7 @@ class Credits
      */
     public function fromSalesman(User $user, Driver $driver, array $rows, string $token, ?string $code): void
     {
-        abort_unless($user->hasPermission('registers.manage'), 403, 'Your role may not receive money from salesmen.');
+        abort_unless($user->hasPermission('registers.manage'), 403, 'Your role may not receive money from drivers.');
         foreach ($rows as $row) {
             if (! in_array($row['method'], $this->checkout->tenders($user->business_id), true)) {
                 $this->fail('money', 'Choose an enabled payment method.');
