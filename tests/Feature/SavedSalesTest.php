@@ -37,12 +37,14 @@ class SavedSalesTest extends TestCase
         $this->postJson('/sales', ['token' => (string) Str::uuid(), 'items' => $items, 'method' => 'Cash', 'expected_total' => 1700000])
             ->assertForbidden();
 
+        $this->signedIn($accountant)->get('/sales/saved')->assertSee('Saved Sales')->assertSee('(1)');
         $this->signedIn($accountant)->get('/sales/saved')->assertOk()->assertSee($keeper->name)->assertSee("/sales/saved/{$id}", false);
         $pay = fn () => $this->postJson('/sales', ['token' => (string) Str::uuid(), 'saved_id' => $id, 'items' => $items,
             'method' => 'Moniepoint - Valence 1', 'expected_total' => 1700000]);
         $pay()->assertCreated();
         $this->get('/sales/'.Sale::first()->id.'/receipt')->assertOk()->assertSeeInOrder(['Total items', '2', 'Subtotal']);
         $this->assertSame(0, SavedSale::count());
+        $this->get('/sales/saved')->assertDontSee('(1)');
         $this->assertSame('8.000', (string) $product->fresh()->stock);
 
         // A second till still holding the same saved cart gets nothing sold.
