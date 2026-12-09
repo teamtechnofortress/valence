@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\PurchaseItem;
 use App\Models\PurchaseReturn;
 use App\Models\Refund;
+use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\Supply;
 use App\Models\User;
@@ -16,7 +17,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Everything that happened today, in the client's own list: money in, owed by salesman,
- * goods returned, goods received, bad goods sent back, expenses and closing stock.
+ * goods returned, goods received, bad goods sent back, expenses, discounts and closing stock.
  * One card each, for those who see the whole team's figures.
  */
 class DaySummary
@@ -43,6 +44,7 @@ class DaySummary
             $user->hasPermission('purchases.view') ? $this->received($span, $day) : null,
             $user->hasPermission('purchases.view') ? $this->sentBack($span, $day) : null,
             $user->hasPermission('expenses.view') ? $this->spent($day) : null,
+            $user->hasPermission('sales.view') ? $this->discounts($user, $span, $today[0]->timezone->getName()) : null,
             $user->hasPermission('products.view') && $user->hasPermission('reports.view') ? $this->closingStock() : null,
         ]));
     }
@@ -154,6 +156,26 @@ class DaySummary
             'No expenses today.', 'expenses.index');
     }
 
+    /** What was taken off the company price today, sale by sale. Same rule as the Discounts report: a later return takes its share back. */
+    private function discounts(User $user, array $span, string $zone): array
+    {
+        $sales = Sale::query()->visibleTo($user)->where('sold_at', '>=', $span[0])->where('sold_at', '<=', $span[1])
+            ->with([...SaleDays::RELATIONS, 'customer'])->orderBy('sold_at')->orderBy('id')->get();
+
+        $rows = [];
+        foreach ($sales as $sale) {
+            $off = (int) collect(SaleDays::of($sale, $zone))->filter(fn ($e) => $e['at']->between(...$span))->sum('discount');
+            if ($off !== 0) {
+                $rows[] = $this->row($sale->number, ($sale->customer?->name ?? 'Walk-in Customer').' · sold for '.money($sale->total), $off);
+            }
+        }
+        usort($rows, fn ($a, $b) => $b['value'] <=> $a['value']);
+
+        return $this->card('discounts', 'Discounts given today', array_sum(array_column($rows, 'value')),
+            $rows ? count($rows).' '.str('sale')->plural(count($rows)).' with a discount' : 'Taken off the company price',
+            $rows, 'No discounts were given today.', ...($user->hasPermission('reports.view') ? ['reports.show', ['report' => 'discounts']] : ['sales.index']));
+    }
+
     /** Stock on hand now, at cost: the same figure as the Inventory Report. */
     private function closingStock(): array
     {
@@ -206,8 +228,8 @@ class DaySummary
         return compact('name', 'detail', 'value');
     }
 
-    private function card(string $key, string $title, int $value, string $note, array $rows, string $empty, string $route): array
+    private function card(string $key, string $title, int $value, string $note, array $rows, string $empty, string $route, array $params = []): array
     {
-        return compact('key', 'title', 'value', 'note', 'rows', 'empty', 'route');
+        return compact('key', 'title', 'value', 'note', 'rows', 'empty', 'route', 'params');
     }
 }

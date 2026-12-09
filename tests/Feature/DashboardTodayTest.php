@@ -99,7 +99,7 @@ class DashboardTodayTest extends TestCase
         }
 
         $cards = $this->cards();
-        $this->assertSame(['money_in', 'owed', 'returned', 'received', 'sent_back', 'spent', 'stock'], array_keys($cards));
+        $this->assertSame(['money_in', 'owed', 'returned', 'received', 'sent_back', 'spent', 'discounts', 'stock'], array_keys($cards));
         $this->assertSame(self::BOTTLE * 10, $cards['money_in']['value']);
         $this->assertSame(['Cash'], array_column($cards['money_in']['rows'], 'name'));
         $this->assertSame(self::BOTTLE * 2, $cards['returned']['value']);
@@ -113,6 +113,22 @@ class DashboardTodayTest extends TestCase
         $this->assertSame('138 Bottle', $cards['stock']['rows'][0]['detail']);
 
         $this->signedIn($this->owner)->get('/dashboard')->assertSee('Today · 15/12/2026')->assertSee('Diesel for the van');
+    }
+
+    public function test_discounts_given_today_are_listed_sale_by_sale(): void
+    {
+        $this->sell(10); // no discount: not listed
+        $sale = $this->sell(10, ['discount_type' => 'percent', 'discount_value' => '10', 'expected_total' => 387000]);
+
+        $card = $this->cards()['discounts'];
+        $this->assertSame('Discounts given today', $card['title']);
+        $this->assertSame(40000, $card['value'], '10% of the ₦4,000.00 company price');
+        $this->assertSame([$sale->number], array_column($card['rows'], 'name'));
+        $this->signedIn($this->owner)->get('/dashboard')->assertSee('Discounts given today')->assertSee($sale->number);
+
+        $this->signedIn($this->owner)->post('/sales/returns', ['sale' => $sale->id, 'token' => (string) Str::uuid(),
+            'qty' => [$sale->items->first()->id => '10'], 'reason' => 'customer_cancelled', 'method' => 'Cash', 'confirm' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->cards()['discounts']['value'], 'a sale sent back takes its discount back');
     }
 
     public function test_damaged_drinks_sent_back_to_nbc_count_that_day_without_moving_stock_again(): void

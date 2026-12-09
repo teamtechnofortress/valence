@@ -12,5 +12,5 @@
   @else
     <p class="small muted day-none">{{ $card['empty'] }}</p>
   @endif
-  <a class="small" href="{{ route($card['route']) }}">Open →</a>
+  <a class="small" href="{{ route($card['route'], $card['params'] ?? []) }}">Open →</a>
 </div>
