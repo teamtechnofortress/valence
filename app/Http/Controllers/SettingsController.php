@@ -168,7 +168,11 @@ class SettingsController extends Controller
             'store_name' => ['required', 'string', 'max:150'],
             'store_address' => ['nullable', 'string', 'max:255'],
             'store_phone' => ['nullable', new NigerianPhone],
-        ]);
+            'logo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_logo' => ['nullable', 'boolean'],
+        ], ['logo.mimes' => 'The logo must be a PNG, JPG or WebP picture.', 'logo.max' => 'The logo must be smaller than 2 MB.']);
+        $this->saveLogo($request, $business);
+        unset($v['logo'], $v['remove_logo']);
         $store = $request->user()->store();
         $store?->update(['name' => $v['store_name'], 'address' => $v['store_address'] ?? null, 'phone' => NigerianPhone::normalize($v['store_phone'] ?? null)]);
         unset($v['store_name'], $v['store_address'], $v['store_phone']);
@@ -179,6 +183,27 @@ class SettingsController extends Controller
         ActivityLogger::log('update', 'Settings', 'Updated business details');
 
         return back()->with('success', 'Business details saved.');
+    }
+
+    /** Kept in public/ so no storage link is needed; a new logo or "remove" replaces the old file. */
+    private function saveLogo(Request $request, $business): void
+    {
+        $old = $business->logoUrl();
+        if ($file = $request->file('logo')) {
+            $folder = "uploads/logos/{$business->id}";
+            $name = \Illuminate\Support\Str::random(40).'.'.$file->extension();
+            $file->move(public_path($folder), $name);
+            $this->settings->setRaw($business, 'business_logo', "/{$folder}/{$name}");
+            ActivityLogger::log('update', 'Settings', 'Uploaded the company logo');
+        } elseif ($request->boolean('remove_logo') && $old) {
+            $this->settings->setRaw($business, 'business_logo', null);
+            ActivityLogger::log('update', 'Settings', 'Removed the company logo');
+        } else {
+            return;
+        }
+        if ($old) {
+            @unlink(public_path(ltrim($old, '/')));
+        }
     }
 
     private function updateDiscountLimits(Request $request, $business)

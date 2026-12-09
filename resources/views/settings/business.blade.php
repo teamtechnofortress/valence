@@ -1,8 +1,15 @@
 @php $canEdit = auth()->user()->hasPermission('settings.edit'); @endphp
-<form method="POST" action="{{ route('settings.update','business') }}">@csrf @method('PUT')
+<form method="POST" action="{{ route('settings.update','business') }}" enctype="multipart/form-data">@csrf @method('PUT')
 <fieldset @disabled(!$canEdit) style="border:0;padding:0;margin:0">
   <label>Business ID</label><input type="text" value="{{ $business->code }}" disabled><div class="help">Read-only.</div>
   <label for="name">Business name <span class="req">*</span></label><input type="text" id="name" name="name" value="{{ old('name',$business->name) }}" required>
+  <label for="logo">Company logo</label>
+  @if($logo = $business->logoUrl())
+    <div style="margin:6px 0"><img src="{{ $logo }}" alt="Company logo" style="max-height:90px;max-width:260px;border:1px solid var(--line);padding:6px;border-radius:8px;background:#fff"></div>
+    <label class="inline"><input type="checkbox" name="remove_logo" value="1"> Remove this logo</label>
+  @endif
+  <input type="file" id="logo" name="logo" accept="image/png,image/jpeg,image/webp">
+  <div class="help">Shown at the top of invoices, delivery notes and other printed documents. PNG, JPG or WebP, up to 2 MB.</div>
   <label for="type">Business type</label><select id="type" name="type">@foreach($types as $t)<option @selected(old('type',$business->type)===$t)>{{ $t }}</option>@endforeach</select>
   <div class="grid g2">
     <div><label for="email">Email</label><input type="email" id="email" name="email" value="{{ old('email',$business->email) }}"></div>

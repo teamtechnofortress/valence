@@ -14,6 +14,7 @@
     th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
     th { border-bottom: 2px solid #111; font-size: 11px; text-transform: uppercase; }
     .right { text-align: right; white-space: nowrap; } .muted { color: #555; } .small { font-size: 11px; }
+    .logo { display: block; max-height: 90px; max-width: 240px; margin-bottom: 8px; }
     .stamp { margin-top: 16px; border: 2px solid #b00020; color: #b00020; padding: 6px; text-align: center; font-weight: 700; }
     .pay-to { margin-top: 24px; break-inside: avoid; } .pay-to table { margin-top: 6px; }
     .sign { display: flex; gap: 40px; margin-top: 48px; } .sign div { flex: 1; border-top: 1px solid #111; padding-top: 4px; }
@@ -29,6 +30,7 @@
 <div class="sheet">
   <div class="head">
     <div>
+      @if($logo = $business->logoUrl())<img class="logo" src="{{ $logo }}" alt="{{ $business->name }}">@endif
       <h1>{{ $business->name }}</h1>
       @if($invoice->store?->name && $invoice->store->name !== $business->name)<div>{{ $invoice->store->name }}</div>@endif
       @if($invoice->store?->address)<div>{{ $invoice->store->address }}</div>@endif

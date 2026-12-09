@@ -404,6 +404,30 @@ class InvoicesTest extends TestCase
         $this->assertSame('Moniepoint - Valence 1', $chosen->pay_to);
     }
 
+    public function test_the_company_logo_is_uploaded_and_shown_on_the_invoice(): void
+    {
+        $invoice = $this->invoice();
+        $details = ['name' => 'Valence Drinks', 'type' => 'Wholesale', 'store_name' => 'Valence'];
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertDontSee('class="logo"', false);
+
+        $png = \Illuminate\Http\UploadedFile::fake()->image('logo.png', 200, 200);
+        $this->signedIn($this->owner)->put('/settings/business', $details + ['logo' => $png])->assertSessionHasNoErrors();
+        $url = $this->owner->business->fresh()->logoUrl();
+        $this->assertNotNull($url);
+        $this->get("/invoices/{$invoice->id}/print")->assertSee('class="logo" src="'.$url.'"', false);
+        $this->get('/settings/business')->assertSee($url);
+
+        // Only a picture, and saving the page without a file keeps the logo.
+        $this->put('/settings/business', $details + ['logo' => \Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('logo');
+        $this->put('/settings/business', $details)->assertSessionHasNoErrors();
+        $this->assertSame($url, $this->owner->business->fresh()->logoUrl());
+
+        $this->put('/settings/business', $details + ['remove_logo' => 1])->assertSessionHasNoErrors();
+        $this->assertNull($this->owner->business->fresh()->logoUrl());
+        $this->assertFileDoesNotExist(public_path(ltrim($url, '/')));
+        $this->get("/invoices/{$invoice->id}/print")->assertDontSee('class="logo"', false);
+    }
+
     public function test_payment_account_details_must_be_complete(): void
     {
         $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => [['name' => 'Valence', 'number' => '', 'bank' => '']]])
