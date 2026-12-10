@@ -8,10 +8,10 @@ use App\Models\Product;
 use App\Services\Credits;
 use App\Support\BusinessContext;
 use App\Support\Money;
+use App\Support\Xlsx;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use ZipArchive;
 
 /**
  * Starts an empty business from the client's "Daily Record" spreadsheet: its drinks (price and
@@ -83,7 +83,7 @@ class LoadDailySheetCommand extends Command
     /** @return array{0: string, 1: list<array{name: string, unit: string, price: int, stock: float}>, 2: list<array{name: string, owes: int}>} */
     private function read(string $file): array
     {
-        $cells = $this->cells($file);
+        $cells = Xlsx::read($file);
         $column = fn (int $row, string $text) => array_search($text, array_map(fn ($v) => strtoupper(trim($v)), $cells[$row] ?? []), true);
         $price = $column(2, 'COST PRICE');
         $closing = $column(1, 'CLOSING STOCK');
@@ -129,35 +129,5 @@ class LoadDailySheetCommand extends Command
         }
 
         return [sprintf('%04d-%02d-%02d', $d[3], $d[2], $d[1]), $drinks, $salesmen];
-    }
-
-    /** The first sheet as [row number => [column letters => value]]. Formulas give their saved result. */
-    private function cells(string $file): array
-    {
-        $zip = new ZipArchive;
-        if (! is_file($file) || $zip->open($file) !== true || ($sheet = $zip->getFromName('xl/worksheets/sheet1.xml')) === false) {
-            throw new \RuntimeException("Cannot read {$file} as an Excel file.");
-        }
-        $text = fn (\SimpleXMLElement $node) => implode('', array_map('strval', $node->xpath('.//*[local-name()="t"]')));
-        $shared = [];
-        if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
-            foreach (simplexml_load_string($xml)->si as $si) {
-                $shared[] = $text($si);
-            }
-        }
-        $cells = [];
-        foreach (simplexml_load_string($sheet)->sheetData->row as $row) {
-            foreach ($row->c as $c) {
-                preg_match('/^([A-Z]+)(\d+)$/', (string) $c['r'], $at);
-                $cells[(int) $at[2]][$at[1]] = match ((string) $c['t']) {
-                    's' => $shared[(int) $c->v] ?? '',
-                    'inlineStr' => $text($c),
-                    default => (string) $c->v,
-                };
-            }
-        }
-        $zip->close();
-
-        return $cells;
     }
 }

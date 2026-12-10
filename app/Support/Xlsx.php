@@ -7,6 +7,7 @@ use ZipArchive;
 /**
  * A small .xlsx writer: sheets of text and numbers, bold headings, money with two decimals.
  * Text is stored as text, so a cell beginning with "=" is never run as a formula.
+ * Also reads the first sheet of a file we are given.
  */
 class Xlsx
 {
@@ -65,6 +66,36 @@ class Xlsx
         unlink($path);
 
         return $bytes;
+    }
+
+    /** The first sheet as [row number => [column letters => value]]. Formulas give their saved result. */
+    public static function read(string $file): array
+    {
+        $zip = new ZipArchive;
+        if (! is_file($file) || $zip->open($file) !== true || ($sheet = $zip->getFromName('xl/worksheets/sheet1.xml')) === false) {
+            throw new \RuntimeException("Cannot read {$file} as an Excel file.");
+        }
+        $text = fn (\SimpleXMLElement $node) => implode('', array_map('strval', $node->xpath('.//*[local-name()="t"]')));
+        $shared = [];
+        if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
+            foreach (simplexml_load_string($xml)->si as $si) {
+                $shared[] = $text($si);
+            }
+        }
+        $cells = [];
+        foreach (simplexml_load_string($sheet)->sheetData->row as $row) {
+            foreach ($row->c as $c) {
+                preg_match('/^([A-Z]+)(\d+)$/', (string) $c['r'], $at);
+                $cells[(int) $at[2]][$at[1]] = match ((string) $c['t']) {
+                    's' => $shared[(int) $c->v] ?? '',
+                    'inlineStr' => $text($c),
+                    default => (string) $c->v,
+                };
+            }
+        }
+        $zip->close();
+
+        return $cells;
     }
 
     private static function sheet(array $rows): string
