@@ -325,6 +325,7 @@ class DashboardStats
                     default => ['ok', 'In stock'],
                 },
                 'ratio' => $stock / max(1, $level),
+                'quantity' => $stock,
             ];
         })->sortBy([['ratio', 'asc'], ['name', 'asc']])->values();
 
@@ -332,7 +333,8 @@ class DashboardStats
             'products' => Product::count(),
             'low' => $rows->where('low', true)->count(),
             'first' => $rows->firstWhere('low', true),
-            'list' => $rows->take(8),
+            // The table shows the biggest stock first; the alert above still names the emptiest.
+            'list' => $rows->sortBy([['quantity', 'desc'], ['name', 'asc']])->take(8)->values(),
         ];
     }
 

@@ -140,7 +140,7 @@
 <div class="dash-row">
   @if($stock && $stock['products'])
   <div class="stack">
-    <div class="card"><h2>Inventory</h2><p class="sub">Current stock, lowest first</p>
+    <div class="card"><h2>Inventory</h2><p class="sub">Current stock, highest first</p>
       <div class="table-scroll"><table class="tight inventory"><thead><tr><th>Product</th><th class="right">Stock</th><th class="right">Reorder level</th><th class="right">Status</th></tr></thead><tbody>
         @foreach($stock['list']->take(5) as $row)
           <tr><td>@can('products.edit')<a href="{{ route('products.edit', $row['id']) }}">{{ $row['name'] }}</a>@else{{ $row['name'] }}@endcan</td>
