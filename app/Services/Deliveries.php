@@ -100,6 +100,10 @@ class Deliveries
                 return; // pressed twice
             }
             $from = ['out' => 'assigned', 'delivered' => 'out'][$to] ?? null;
+            // With no drivers kept, an order goes out without one being chosen.
+            if ($to === 'out' && $delivery->status === 'pending' && ! Driver::where('is_active', true)->exists()) {
+                $from = 'pending';
+            }
             if ($delivery->status !== $from) {
                 $this->fail('status', $delivery->status === 'pending'
                     ? 'Choose a driver first.'
@@ -117,13 +121,13 @@ class Deliveries
     }
 
     /** Mark the drinks handed over. What the customer has not paid is now on the driver. */
-    public function finish(Delivery $delivery, Driver $driver): void
+    public function finish(Delivery $delivery, ?Driver $driver): void
     {
         $delivery->fill(['status' => 'delivered', 'delivered_at' => now(),
-            'driver_name' => $driver->name, 'vehicle' => $driver->vehicle]);
+            'driver_name' => $driver?->name, 'vehicle' => $driver?->vehicle]);
 
         $credit = $delivery->sale->credit()->first();
-        if ($credit && $credit->outstanding() > 0) {
+        if ($driver && $credit && $credit->outstanding() > 0) {
             $credit->update(['driver_id' => $driver->id]);
         }
     }

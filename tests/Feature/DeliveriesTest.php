@@ -91,6 +91,18 @@ class DeliveriesTest extends TestCase
         return ActivityLog::withoutGlobalScope('business')->where('module', 'Deliveries')->orderBy('id')->pluck('description')->all();
     }
 
+    public function test_a_business_with_no_drivers_still_sends_and_delivers_orders(): void
+    {
+        Driver::withoutGlobalScope('business')->delete();
+        $delivery = $this->delivery($this->invoice());
+
+        $this->signedIn($this->owner)->get("/deliveries/{$delivery->id}")->assertOk()->assertSee('Mark Out for Delivery')->assertDontSee('Assigned driver');
+        $this->get('/deliveries')->assertOk()->assertDontSee('All drivers');
+        $this->mark($delivery, 'out')->assertSessionHasNoErrors();
+        $this->mark($delivery, 'delivered')->assertSessionHasNoErrors();
+        $this->assertSame('delivered', $delivery->fresh()->status);
+    }
+
     public function test_an_order_is_assigned_a_driver_and_tracked_to_delivered(): void
     {
         $invoice = $this->invoice(['driver_id' => $this->musa->id]);

@@ -73,6 +73,42 @@ class Credits
         return $credit;
     }
 
+    /** Owner only: correct a debt that was written down (never one that came from a sale). */
+    public function amend(User $user, Credit $credit, array $data): void
+    {
+        abort_unless($user->isOwner() && $credit->isStandalone(), 403, 'Only the owner can change a debt.');
+
+        DB::transaction(function () use ($user, $credit, $data) {
+            $credit = Credit::whereKey($credit->id)->lockForUpdate()->firstOrFail();
+            if ($data['amount'] <= 0 || $data['amount'] < $credit->amount_paid) {
+                $this->fail('amount', $credit->amount_paid ? 'The amount cannot be below the '.Money::format($credit->amount_paid).' already paid.' : 'The amount owed must be above zero.');
+            }
+            if ($data['started_on'] > $this->today($user->business_id)) {
+                $this->fail('started_on', 'A debt cannot start in the future.');
+            }
+            $before = $credit->amount_owed;
+            $credit->update([
+                'amount_owed' => $data['amount'],
+                'started_on' => $data['started_on'],
+                'due_date' => Carbon::parse($data['started_on'])->addDays((int) $this->settings->get($user->business_id, 'credit_term_days'))->toDateString(),
+                'description' => $data['description'],
+                'status' => $data['amount'] === $credit->amount_paid ? 'closed' : 'open',
+            ]);
+            ActivityLogger::log('update', 'Credit', "Changed debt {$credit->reference()} for {$credit->customer->name} from ".Money::format($before).' to '.Money::format($data['amount']), $user);
+        });
+    }
+
+    /** Owner only: remove a written-down debt that nothing was ever paid against. */
+    public function delete(User $user, Credit $credit): void
+    {
+        abort_unless($user->isOwner() && $credit->isStandalone(), 403, 'Only the owner can delete a debt.');
+        if (CreditPayment::withTrashed()->where('credit_id', $credit->id)->exists()) {
+            $this->fail('amount', 'A payment has been recorded on this debt, so it stays. You can change the amount instead.');
+        }
+        ActivityLogger::log('delete', 'Credit', "Deleted debt {$credit->reference()} of ".Money::format($credit->amount_owed)." for {$credit->customer->name}", $user);
+        $credit->delete();
+    }
+
     /** @param  array{token: string, amount: int, method: string, note: ?string, auth_code: ?string}  $data */
     public function pay(User $user, Credit $credit, array $data): CreditPayment
     {

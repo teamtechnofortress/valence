@@ -200,6 +200,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/credits/debts', [CreditController::class, 'store'])->middleware('permission:credits.manage_payments,customers.pay_credit')->name('credits.debts.store');
         Route::post('/credits/authorization-code', [CreditController::class, 'sendCode'])->middleware(['permission:credits.manage_payments,customers.pay_credit', 'throttle:5,1'])->name('credits.code');
         Route::get('/credits/{credit}', [CreditController::class, 'show'])->middleware('permission:credits.view')->whereNumber('credit')->name('credits.show');
+        Route::put('/credits/{credit}', [CreditController::class, 'update'])->middleware('permission:credits.view')->whereNumber('credit')->name('credits.update');
+        Route::delete('/credits/{credit}', [CreditController::class, 'destroy'])->middleware('permission:credits.view')->whereNumber('credit')->name('credits.destroy');
         Route::post('/credits/{credit}/payments', [CreditController::class, 'pay'])->middleware('permission:credits.manage_payments,customers.pay_credit')->whereNumber('credit')->name('credits.pay');
         // Owner only (checked in the service): a wrongly entered payment.
         Route::delete('/credit-payments/{payment}', [CreditController::class, 'removePayment'])->middleware('permission:credits.view')->whereNumber('payment')->name('credits.payments.remove');

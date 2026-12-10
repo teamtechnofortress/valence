@@ -38,7 +38,6 @@ return [
     ]],
     ['section' => 'MANAGEMENT / REPORTS', 'items' => [
         ['label' => 'Salesmen', 'route' => 'customers.index', 'uri' => '/customers', 'permission' => 'customers.view', 'icon' => '☻', 'phase' => null],
-        ['label' => 'Drivers', 'route' => 'accounts.index', 'uri' => '/salesman-accounts', 'permission' => 'registers.manage', 'icon' => '⛟', 'phase' => null],
         ['label' => 'Expenses', 'route' => 'expenses.index', 'uri' => '/expenses', 'permission' => 'expenses.view', 'icon' => '⎘', 'phase' => null],
         ['label' => 'Reports', 'route' => 'reports.index', 'uri' => '/reports', 'permission' => 'reports.view', 'icon' => '▨', 'phase' => null],
     ]],

@@ -37,6 +37,21 @@
   </tbody></table></div>
 </div>
 
+@if($credit->isStandalone() && $credit->status !== 'cancelled' && auth()->user()->isOwner())
+<div class="card" style="max-width:520px">
+  <h2>Change this debt</h2>
+  <form method="POST" action="{{ route('credits.update', $credit) }}">@csrf @method('PUT')
+    <label for="debt-amount">Amount owed (₦) <span class="req">*</span></label><input type="text" inputmode="decimal" id="debt-amount" name="amount" value="{{ old('amount', number_format($credit->amount_owed / 100, 2, '.', '')) }}" required>
+    <label for="debt-date">Date <span class="req">*</span></label><input type="date" id="debt-date" name="started_on" value="{{ old('started_on', $credit->started_on->toDateString()) }}" max="{{ $today }}" required>
+    <label for="debt-what">What for</label><input type="text" id="debt-what" name="description" value="{{ old('description', $credit->description) }}" maxlength="255">
+    <div class="actions"><button class="btn primary">Save changes</button></div>
+  </form>
+  @if($credit->payments->isEmpty())
+    <form method="POST" action="{{ route('credits.destroy', $credit) }}" onsubmit="return confirm('Delete this debt for good?')">@csrf @method('DELETE')<button class="btn sm danger">Delete debt</button></form>
+  @endif
+</div>
+@endif
+
 <div class="card table-scroll">
   <h2>Payments</h2>
   <table>

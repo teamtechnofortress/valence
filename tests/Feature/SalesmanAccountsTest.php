@@ -110,7 +110,7 @@ class SalesmanAccountsTest extends TestCase
         $this->assertSame($this->driver->id, (int) $this->credit($delivery)->driver_id);
         $this->signedIn($this->owner)->get('/dashboard')->assertSee('Owed, by salesman')->assertSee('Emeka');
         $this->signedIn($this->owner)->get('/salesman-accounts')->assertOk()->assertSee('Emeka')->assertSee('₦18,275.00')
-            ->assertSee('<h1>Drivers</h1>', false)->assertSeeInOrder(['MANAGEMENT / REPORTS', 'Salesmen', 'Drivers', 'Expenses'])->assertDontSee('Salesman Accounts');
+            ->assertSee('<h1>Drivers</h1>', false)->assertSeeInOrder(['MANAGEMENT / REPORTS', 'Salesmen', 'Expenses'])->assertDontSee('Salesman Accounts');
         $this->signedIn($this->keeper)->get('/salesman-accounts')->assertForbidden(); // money is the cashier's
     }
 

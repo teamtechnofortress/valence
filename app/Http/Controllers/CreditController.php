@@ -133,6 +133,24 @@ class CreditController extends Controller
         return redirect()->route('credits.show', $credit)->with('success', "{$credit->reference()} saved.");
     }
 
+    public function update(Request $request, Credit $credit)
+    {
+        $v = $request->validate([
+            'started_on' => ['required', 'date_format:Y-m-d'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]) + ['description' => null];
+        $this->credits->amend($request->user(), $credit, $v + ['amount' => $this->amount($request, 'amount')]);
+
+        return redirect()->route('credits.show', $credit)->with('success', "{$credit->reference()} updated.");
+    }
+
+    public function destroy(Request $request, Credit $credit)
+    {
+        $this->credits->delete($request->user(), $credit);
+
+        return redirect()->route('credits.index')->with('success', 'Debt deleted.');
+    }
+
     public function pay(Request $request, Credit $credit)
     {
         $v = $request->validate([

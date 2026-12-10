@@ -15,7 +15,7 @@ return [
         'Business' => ['business', 'preferences', 'authorization'],
         'Selling' => ['sales_pos', 'tax', 'receipts', 'presale'],
         'Customers' => ['credit', 'customer_fields'],
-        'Drinks wholesale' => ['drivers', 'discount_limits', 'crates'],
+        'Drinks wholesale' => ['discount_limits', 'crates'],
     ],
 
     'groups' => [

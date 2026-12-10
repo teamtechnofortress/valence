@@ -5,7 +5,7 @@
 <div class="page-head">
   <h1>Deliveries</h1>
   <div class="head-actions">
-    @can('deliveries.manage_drivers')<a class="btn" href="{{ route('settings.show', 'drivers') }}">Drivers</a>@endcan
+    @if($drivers->isNotEmpty())@can('deliveries.manage_drivers')<a class="btn" href="{{ route('settings.show', 'drivers') }}">Drivers</a>@endcan @endif
     @can('deliveries.manage')<a class="btn primary" href="{{ route('deliveries.create') }}">New Delivery</a>@endcan
   </div>
 </div>
@@ -18,8 +18,10 @@
 
 <form class="card filters" method="GET" action="{{ route('deliveries.index') }}">
   <div><label for="f-q">Customer</label><input type="text" id="f-q" name="q" value="{{ $value('q') }}" placeholder="Name or phone"></div>
+  @if($drivers->isNotEmpty())
   <div><label for="f-driver">Driver</label><select id="f-driver" name="driver"><option value="">All drivers</option><option value="none" @selected($value('driver') === 'none')>No driver</option>
     @foreach($drivers as $driver)<option value="{{ $driver->id }}" @selected($value('driver') === (string) $driver->id)>{{ $driver->name }}</option>@endforeach</select></div>
+  @endif
   <div><label for="f-status">Status</label><select id="f-status" name="status"><option value="">All</option>
     @foreach($states as $key => $label)<option value="{{ $key }}" @selected($value('status') === $key)>{{ $label }}</option>@endforeach</select></div>
   <div><label for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ $value('from') }}"></div>
@@ -30,7 +32,7 @@
 
 <div class="card table-scroll credit-list">
   <table>
-    <thead><tr><th>Date</th><th>Order</th><th>Customer</th><th>Address</th><th>Driver</th><th>Vehicle</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Date</th><th>Order</th><th>Customer</th><th>Address</th>@if($drivers->isNotEmpty())<th>Driver</th><th>Vehicle</th>@endif<th>Status</th><th></th></tr></thead>
     <tbody>
     @forelse($deliveries as $delivery)
       @php [$tone, $word] = $delivery->badge(); @endphp
@@ -39,13 +41,13 @@
         <td><a href="{{ route('deliveries.show', $delivery) }}"><b>{{ $delivery->reference() }}</b></a></td>
         <td>{{ $delivery->customer?->name ?? 'Walk-in Customer' }}</td>
         <td>{{ $delivery->address ?: '—' }}</td>
-        <td>{{ $delivery->driverName() ?? '—' }}</td>
-        <td>{{ $delivery->vehicleName() ?? '—' }}</td>
+        @if($drivers->isNotEmpty())<td>{{ $delivery->driverName() ?? '—' }}</td>
+        <td>{{ $delivery->vehicleName() ?? '—' }}</td>@endif
         <td><span class="badge {{ $tone }}">{{ $word }}</span></td>
         <td class="right"><a class="btn sm" href="{{ route('deliveries.show', $delivery) }}">Open</a></td>
       </tr>
     @empty
-      <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No deliveries match.' : 'No deliveries yet.' }}</td></tr>
+      <tr><td colspan="{{ $drivers->isNotEmpty() ? 8 : 6 }}" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No deliveries match.' : 'No deliveries yet.' }}</td></tr>
     @endforelse
     </tbody>
   </table>
