@@ -27,6 +27,9 @@
       @foreach($suppliers as $s)<option value="{{ $s->id }}" @selected($value('supplier') === (string) $s->id)>{{ $s->name }}</option>@endforeach</select></div>
     <div><label for="f-status">Payment status</label><select id="f-status" name="status"><option value="">All</option>
       @foreach($statuses as $key => $label)<option value="{{ $key }}" @selected($value('status') === $key)>{{ $label }}</option>@endforeach</select></div>
+  @elseif($report === 'salesmen')
+    <div><label for="f-salesman">Salesman</label><select id="f-salesman" name="salesman"><option value="">All salesmen</option>
+      @foreach($salesmen as $s)<option value="{{ $s->id }}" @selected($value('salesman') === (string) $s->id)>{{ $s->name }}</option>@endforeach</select></div>
   @elseif($report === 'expenses')
     <div><label for="f-category">Category</label><select id="f-category" name="category"><option value="">All</option>
       @foreach($categories as $category)<option @selected($value('category') === $category)>{{ $category }}</option>@endforeach</select></div>
@@ -34,6 +37,14 @@
   <button class="btn primary">Apply</button>
   <a class="btn" href="{{ route('reports.show', $report) }}">Reset</a>
 </form>
+
+@if($periods)
+<div class="tabs">
+  @foreach($periods as $label => $dates)
+    <a class="tab {{ $value('from') === $dates['from'] && $value('to') === $dates['to'] ? 'active' : '' }}" href="{{ route('reports.show', ['report' => $report] + $dates + array_filter(['salesman' => $value('salesman')])) }}">{{ $label }}</a>
+  @endforeach
+</div>
+@endif
 
 <p class="muted">{{ $period }}@if($ownOnly) · your own sales only @endif</p>
 @foreach($notes as $note)<div class="banner info">{{ $note }}</div>@endforeach

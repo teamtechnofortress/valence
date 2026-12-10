@@ -29,6 +29,32 @@
   @if($purchase->notes)<tr><td class="muted">Notes</td><td style="white-space:pre-line">{{ $purchase->notes }}</td></tr>@endif
 </tbody></table></div>
 
+<div class="card" style="max-width:620px" id="supplier-invoice"><h2>Supplier's invoice</h2>
+  @forelse($purchase->files ?? [] as $file)
+    @php $link = route('purchases.files.show', [$purchase, $file['id']]); @endphp
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <a href="{{ $link }}" target="_blank">
+        @if(str_ends_with($file['id'], '.pdf'))<span class="btn sm">PDF</span>
+        @else<img src="{{ $link }}" alt="Supplier's invoice, page {{ $loop->iteration }}" loading="lazy" style="width:90px;height:90px;object-fit:cover;border:1px solid var(--line);border-radius:8px">@endif
+      </a>
+      <div style="flex:1;min-width:160px;overflow-wrap:anywhere"><a href="{{ $link }}" target="_blank">View {{ $file['name'] }}</a>
+        <div class="small muted">Added by {{ $file['by'] }}, {{ fmt_datetime(\Illuminate\Support\Carbon::parse($file['at'])) }}</div></div>
+      @if($user->isOwner())
+        <form method="POST" action="{{ route('purchases.files.destroy', [$purchase, $file['id']]) }}" onsubmit="return confirm('Remove this file for good?')">@csrf @method('DELETE')<button class="btn sm danger">Remove</button></form>
+      @endif
+    </div>
+  @empty
+    <p class="muted">No invoice has been uploaded for this purchase.</p>
+  @endforelse
+  @if($user->hasPermission('purchases.create') || $user->hasPermission('purchases.edit'))
+    <form method="POST" action="{{ route('purchases.files.store', $purchase) }}" enctype="multipart/form-data">@csrf
+      <label for="invoice_files">Add a photo or PDF</label>
+      <input type="file" id="invoice_files" name="invoice_files[]" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required>
+      <div class="actions"><button class="btn primary">Upload</button></div>
+    </form>
+  @endif
+</div>
+
 <div class="card table-scroll"><h2>Items</h2>@include('purchases._items')</div>
 
 <div class="card table-scroll"><h2>Payment history</h2>@include('purchases._payments')</div>

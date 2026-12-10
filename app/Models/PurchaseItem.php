@@ -27,4 +27,10 @@ class PurchaseItem extends Model
     {
         return $this->unit.($this->units_per_bulk > 1 ? " of {$this->units_per_bulk}" : '');
     }
+
+    /** Excise on the whole line, in kobo. */
+    public function excise(): int
+    {
+        return intdiv((int) $this->excise_each * (int) round((float) $this->quantity * 1000) + 500, 1000);
+    }
 }

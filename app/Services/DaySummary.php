@@ -116,12 +116,16 @@ class DaySummary
             ->map(fn ($i) => [$i->name.' · '.$i->unit, (float) $i->quantity, (int) $i->line_total]);
 
         $tax = (int) $bought->pluck('purchase')->unique('id')->sum('tax');
+        $excise = (int) $bought->pluck('purchase')->unique('id')->sum('excise');
         $rows = $this->byName($lines);
+        if ($excise) {
+            $rows[] = $this->row('Excise duty on purchases', null, $excise);
+        }
         if ($tax) {
             $rows[] = $this->row('Tax on purchases', null, $tax);
         }
 
-        return $this->card('received', 'Products received today', (int) $lines->sum(2) + $tax, 'At cost', $rows,
+        return $this->card('received', 'Products received today', (int) $lines->sum(2) + $excise + $tax, 'At cost', $rows,
             'Nothing was received today.', 'purchases.index');
     }
 

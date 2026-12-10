@@ -100,9 +100,11 @@ class PurchaseController extends Controller
             'items.*.what' => ['nullable', 'regex:/^\d+:\d*:\d*$/'],
             'items.*.qty' => ['nullable', 'string', 'max:20'],
             'items.*.cost' => ['nullable', 'string', 'max:20'],
+            'items.*.excise' => ['nullable', 'string', 'max:20'],
             'items.*.batch_no' => ['nullable', 'string', 'max:60'],
             'items.*.expiry_date' => ['nullable', 'date_format:Y-m-d'],
-        ], ['supplier_id.required' => 'Choose the supplier.', 'payment.required' => 'Say whether it is paid.']);
+        ] + PurchaseFileController::rules(), ['supplier_id.required' => 'Choose the supplier.', 'payment.required' => 'Say whether it is paid.'] + PurchaseFileController::messages());
+        unset($v['invoice_files']);
 
         $items = $this->purchases->rows($v['items']);
 
@@ -110,6 +112,11 @@ class PurchaseController extends Controller
             'invoice_no' => null, 'due_date' => null, 'notes' => null, 'tax_rate' => null,
             'amount' => null, 'method' => null, 'reference' => null, 'auth_code' => null,
         ]);
+
+        // The same form sent twice is the same purchase, so its photos are not added twice.
+        if ($purchase->wasRecentlyCreated) {
+            PurchaseFileController::attach($request, $purchase, $request->file('invoice_files', []));
+        }
 
         return redirect()->route('purchases.show', $purchase)->with('success', "{$purchase->number} recorded. The stock has been added.");
     }

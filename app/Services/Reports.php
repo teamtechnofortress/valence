@@ -14,13 +14,14 @@ use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\User;
 use App\Services\Concerns\PeopleReports;
+use App\Services\Concerns\SalesmenReport;
 use App\Services\Concerns\StockReports;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * The ten reports (spec Section 13); there is no Tax Report. Each one returns cards and
+ * The reports (spec Section 13, plus the client's Salesmen Report); there is no Tax Report. Each one returns cards and
  * tables of plain values, so the screen, Print, PDF and Excel can never show different figures.
  *
  * The rules, used by every report:
@@ -33,13 +34,14 @@ use Illuminate\Support\Str;
  */
 class Reports
 {
-    use PeopleReports, StockReports;
+    use PeopleReports, SalesmenReport, StockReports;
 
     public const LIST = [
         'daily' => ['Daily Report', 'Sales, money received, expenses and profit for the day.'],
         'sales' => ['Sales Report', 'Totals, payment methods, credit still owed and top products.'],
         'expenses' => ['Expenses Report', 'Expenses by category, store and period.'],
         'financial' => ['Financial Report (Profit & Loss)', 'Revenue, cost of goods, gross profit, expenses and net profit.'],
+        'salesmen' => ['Salesmen Report', 'Products and quantities each salesman bought, how they paid and what they owe.'],
         'customers' => ['Customer Report', 'What each customer bought and what they owe.'],
         'products' => ['Products Report', 'Quantities, revenue and profit per product.'],
         'inventory' => ['Inventory Report', 'Stock on hand, its value at cost, low stock and movements.'],
@@ -68,7 +70,7 @@ class Reports
     {
         $this->zone = $this->settings->get($user->business_id, 'timezone');
 
-        $filters += ['status' => null, 'method' => null, 'category' => null, 'supplier' => null];
+        $filters += ['status' => null, 'method' => null, 'category' => null, 'supplier' => null, 'salesman' => null];
 
         return match ($report) {
             'daily' => $this->daily($user, $filters),
@@ -76,6 +78,7 @@ class Reports
             'expenses' => $this->expensesReport($user, $filters),
             'discounts' => $this->discountsReport($user, $filters),
             'financial' => $this->financial($user, $filters),
+            'salesmen' => $this->salesmenReport($user, $filters),
             'customers' => $this->customersReport($user, $filters),
             'products' => $this->productsReport($user, $filters),
             'inventory' => $this->inventoryReport($user, $filters),

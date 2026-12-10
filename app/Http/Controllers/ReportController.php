@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CreditPayment;
+use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Purchase;
@@ -43,6 +44,8 @@ class ReportController extends Controller
                 ->merge(Payment::distinct()->pluck('method'))->merge(CreditPayment::distinct()->pluck('method'))
                 ->push(Checkout::CREDIT)->unique()->values() : collect(),
             'categories' => Expense::CATEGORIES,
+            'salesmen' => $report === 'salesmen' ? Customer::orderBy('name')->get(['id', 'name']) : collect(),
+            'periods' => $report === 'salesmen' ? $this->periods($request) : [],
             'statuses' => $report === 'purchases' ? Purchase::STATUSES : Reports::PAYMENT_STATUSES,
             'suppliers' => $report === 'purchases' ? Supplier::withTrashed()->orderBy('name')->get(['id', 'name']) : collect(),
         ]);
@@ -130,11 +133,12 @@ class ReportController extends Controller
         $widest = collect($built['tables'])->reject(fn ($t) => $t['excelOnly'])->max(fn ($t) => count($t['columns']));
         $day = fn (string $d) => fmt_date($d.' 12:00');
         $period = $filters['from'] === $filters['to'] ? $day($filters['from']) : $day($filters['from']).' to '.$day($filters['to']);
-        foreach (['status' => 'Payment status', 'method' => 'Payment method', 'category' => 'Category', 'supplier' => 'Supplier'] as $key => $label) {
+        foreach (['status' => 'Payment status', 'method' => 'Payment method', 'category' => 'Category', 'supplier' => 'Supplier', 'salesman' => 'Salesman'] as $key => $label) {
             if (! empty($filters[$key])) {
                 $shown = match ($key) {
                     'status' => ($report === 'purchases' ? Purchase::STATUSES : Reports::PAYMENT_STATUSES)[$filters[$key]],
                     'supplier' => Supplier::withTrashed()->find($filters[$key])?->name ?? '—',
+                    'salesman' => Customer::withTrashed()->find($filters[$key])?->name ?? '—',
                     default => $filters[$key],
                 };
                 $period .= " · {$label}: {$shown}";
@@ -156,7 +160,7 @@ class ReportController extends Controller
     private function mayOpen(Request $request, string $report): bool
     {
         // Profit across the business needs sight of everyone's sales.
-        return ! in_array($report, ['daily', 'financial'], true) || $request->user()->hasPermission('dashboard.view_all_team');
+        return ! in_array($report, ['daily', 'financial', 'salesmen'], true) || $request->user()->hasPermission('dashboard.view_all_team');
     }
 
     /** @return array{0: array, 1: mixed} usable filters, and a redirect when one is invalid */
@@ -165,7 +169,7 @@ class ReportController extends Controller
         abort_unless(isset(Reports::LIST[$report]), 404);
         abort_unless($this->mayOpen($request, $report), 403, 'This report needs “View All Team Transactions”.');
 
-        $input = collect(['from', 'to', 'status', 'method', 'category', 'supplier'])->mapWithKeys(fn ($k) => [$k => $request->query($k)])
+        $input = collect(['from', 'to', 'status', 'method', 'category', 'supplier', 'salesman'])->mapWithKeys(fn ($k) => [$k => $request->query($k)])
             ->filter(fn ($v) => is_string($v) && $v !== '')->all();
         // A day summary opens on today, the others on this month so far. One date alone still makes sense.
         $today = $this->reports->today($request->user()->business_id);
@@ -181,11 +185,22 @@ class ReportController extends Controller
             'method' => ['string', 'max:60'],
             'category' => [Rule::in(Expense::CATEGORIES)],
             'supplier' => ['integer'],
+            'salesman' => ['integer'],
         ], ['to.after_or_equal' => 'The “To” date cannot be before the “From” date.']);
 
         return $validator->fails()
             ? [[], redirect()->route('reports.show', $report)->withErrors($validator)]
             : [$input, null];
+    }
+
+    /** Today, this week, this month and this year, as From and To dates. */
+    private function periods(Request $request): array
+    {
+        $today = Carbon::parse($this->reports->today($request->user()->business_id));
+        $to = fn (Carbon $from) => ['from' => $from->toDateString(), 'to' => $today->toDateString()];
+
+        return ['Today' => $to($today->copy()), 'This week' => $to($today->copy()->startOfWeek(Carbon::MONDAY)),
+            'This month' => $to($today->copy()->startOfMonth()), 'This year' => $to($today->copy()->startOfYear())];
     }
 
     private function filename(string $report, array $filters): string

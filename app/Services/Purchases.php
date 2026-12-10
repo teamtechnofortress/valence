@@ -58,7 +58,8 @@ class Purchases
         $this->checkDue($data['purchase_date'], $data['due_date']);
         $this->checkInvoiceNo($supplier->id, $data['invoice_no']);
 
-        $lines = array_map(fn ($item) => $this->line($user, $item), array_values($data['items']));
+        // Excise is only on a purchase recorded here: orders and warehouse supplies share line() but have no such column.
+        $lines = array_map(fn ($item) => $this->line($user, $item) + ['excise_each' => $this->excise($item)], array_values($data['items']));
         $sum = $this->totals($lines, $data['tax_rate'] ?? null);
 
         $paid = match ($data['payment']) {
@@ -133,7 +134,19 @@ class Purchases
             .Money::format($old).' to '.Money::format($cost)." per {$product->unit}", $user);
     }
 
-    /** @return array{subtotal: int, tax_rate: string, tax: int, total: int} Tax is added on top. */
+    private function excise(array $item): int
+    {
+        $typed = trim((string) ($item['excise'] ?? ''));
+
+        return $typed === '' ? 0 : (Money::fromInput($typed) ?? $this->fail('items', 'The excise tax must be an amount in naira.'));
+    }
+
+    /**
+     * Subtotal is the goods alone (the supplier's "rebate value base"). Excise is added to it,
+     * and tax (VAT) is charged on top of both.
+     *
+     * @return array{subtotal: int, tax_rate: string, tax: int, total: int, excise?: int}
+     */
     public function totals(array $lines, ?string $taxRate): array
     {
         $subtotal = array_sum(array_column($lines, 'line_total'));
@@ -141,9 +154,10 @@ class Purchases
         if ((float) $rate > 100) {
             $this->fail('tax_rate', 'Tax cannot be above 100%.');
         }
-        $sum = TaxCalculator::compute($subtotal, $rate, 'exclusive');
+        $excise = array_sum(array_map(fn ($l) => intdiv(($l['excise_each'] ?? 0) * $this->milli($l['quantity']) + 500, 1000), $lines));
+        $sum = TaxCalculator::compute($subtotal + $excise, $rate, 'exclusive');
 
-        return ['subtotal' => $subtotal, 'tax_rate' => $rate, 'tax' => $sum['tax'], 'total' => $sum['total']];
+        return ['subtotal' => $subtotal, 'tax_rate' => $rate, 'tax' => $sum['tax'], 'total' => $sum['total']] + ($excise ? ['excise' => $excise] : []);
     }
 
     /** Dates and the supplier's invoice number. */
@@ -253,8 +267,9 @@ class Purchases
                 // Value everything sent back so far as a share of the total, so tax follows it and all of it adds up exactly.
                 $items = $purchase->items()->get();
                 $all = $items->every(fn ($i) => $this->milli($i->returned_quantity) >= $this->milli($i->quantity));
-                $gross = $items->sum(fn ($i) => (int) round($i->line_total * ($this->milli($i->returned_quantity) / $this->milli($i->quantity))));
-                $after = $all || $purchase->subtotal === 0 ? $purchase->total : (int) round($purchase->total * ($gross / $purchase->subtotal));
+                $gross = $items->sum(fn ($i) => (int) round(($i->line_total + $i->excise()) * ($this->milli($i->returned_quantity) / $this->milli($i->quantity))));
+                $base = $purchase->subtotal + $purchase->excise;
+                $after = $all || $base === 0 ? $purchase->total : (int) round($purchase->total * ($gross / $base));
                 $value = max(0, $after - $purchase->returned_total);
 
                 $return->update(['number' => 'RTS-'.str_pad((string) $return->id, 6, '0', STR_PAD_LEFT), 'value' => $value]);
@@ -368,7 +383,7 @@ class Purchases
             }
             [$product, $variant, $tier] = explode(':', $row['what']);
             $items[] = ['product_id' => (int) $product, 'variant_id' => $variant ?: null, 'bulk_id' => $tier ?: null,
-                'qty' => (string) ($row['qty'] ?? ''), 'cost' => (string) ($row['cost'] ?? ''),
+                'qty' => (string) ($row['qty'] ?? ''), 'cost' => (string) ($row['cost'] ?? ''), 'excise' => (string) ($row['excise'] ?? ''),
                 'batch_no' => $row['batch_no'] ?? null, 'expiry_date' => $row['expiry_date'] ?? null];
         }
 

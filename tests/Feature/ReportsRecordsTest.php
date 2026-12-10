@@ -339,7 +339,7 @@ class ReportsRecordsTest extends TestCase
     public function test_every_report_prints_and_exports_and_there_is_no_tax_report(): void
     {
         $this->trading();
-        $all = ['daily', 'sales', 'expenses', 'financial', 'customers', 'products', 'inventory', 'damaged', 'staff', 'purchases', 'discounts'];
+        $all = ['daily', 'sales', 'expenses', 'financial', 'salesmen', 'customers', 'products', 'inventory', 'damaged', 'staff', 'purchases', 'discounts'];
         $list = $this->get('/reports')->assertOk()->assertDontSee('Tax Report');
         $this->assertSame($all, $list->viewData('reports')->keys()->all());
 

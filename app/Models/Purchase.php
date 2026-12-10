@@ -22,8 +22,8 @@ class Purchase extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'purchase_date' => 'date', 'due_date' => 'date', 'tax_rate' => 'decimal:3',
-        'subtotal' => 'integer', 'tax' => 'integer', 'total' => 'integer', 'amount_paid' => 'integer', 'returned_total' => 'integer',
+        'files' => 'array', 'purchase_date' => 'date', 'due_date' => 'date', 'tax_rate' => 'decimal:3',
+        'subtotal' => 'integer', 'excise' => 'integer', 'tax' => 'integer', 'total' => 'integer', 'amount_paid' => 'integer', 'returned_total' => 'integer',
     ];
 
     /** Above zero we owe the supplier; below zero they owe us. */

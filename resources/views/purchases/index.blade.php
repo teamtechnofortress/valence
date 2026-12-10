@@ -32,7 +32,8 @@
     @forelse($purchases as $purchase)
       @php [$tone, $word] = $purchase->badge(); @endphp
       <tr>
-        <td><a href="{{ route('purchases.show', $purchase) }}"><b>{{ $purchase->number }}</b></a>@if($purchase->invoice_no !== $purchase->number)<div class="small muted">Invoice {{ $purchase->invoice_no }}</div>@endif</td>
+        <td><a href="{{ route('purchases.show', $purchase) }}"><b>{{ $purchase->number }}</b></a>@if($purchase->invoice_no !== $purchase->number)<div class="small muted">Invoice {{ $purchase->invoice_no }}</div>@endif
+          @if($purchase->files)<div class="small"><a href="{{ route('purchases.show', $purchase) }}#supplier-invoice">📎 Supplier's invoice</a></div>@endif</td>
         <td>{{ $day($purchase->purchase_date) }}</td>
         <td>{{ $purchase->supplier->name }}</td>
         <td><span class="badge {{ $tone }}">{{ $word }}</span></td>

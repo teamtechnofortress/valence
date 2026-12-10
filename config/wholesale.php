@@ -54,6 +54,9 @@ return [
 
     // Payment methods (client's list). Businesses may add custom ones in Settings.
     // Bank accounts an invoice can ask to be paid into. Their details are typed in under Invoices → Payment Accounts.
+    // VAT a supplier charges on goods plus excise, used on Record New Purchase.
+    'purchase_vat' => '7.5',
+
     'invoice_accounts' => ['Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5'],
 
     'payment_methods' => [

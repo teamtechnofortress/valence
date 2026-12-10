@@ -25,6 +25,7 @@ use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseFileController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
@@ -268,6 +269,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/purchases', [PurchaseController::class, 'store'])->middleware('permission:purchases.create')->name('purchases.store');
         Route::post('/purchases/authorization-code', [PurchaseController::class, 'sendCode'])->middleware(['permission:purchases.create,purchases.edit', 'throttle:5,1'])->name('purchases.code');
         Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.show');
+        Route::post('/purchases/{purchase}/files', [PurchaseFileController::class, 'store'])->middleware('permission:purchases.create,purchases.edit')->whereNumber('purchase')->name('purchases.files.store');
+        Route::get('/purchases/{purchase}/files/{file}', [PurchaseFileController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.files.show');
+        Route::delete('/purchases/{purchase}/files/{file}', [PurchaseFileController::class, 'destroy'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.files.destroy');
         Route::get('/purchases/{purchase}/print', [PurchaseController::class, 'print'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.print');
         Route::get('/purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->middleware('permission:purchases.edit')->whereNumber('purchase')->name('purchases.edit');
         Route::put('/purchases/{purchase}', [PurchaseController::class, 'update'])->middleware('permission:purchases.edit')->whereNumber('purchase')->name('purchases.update');

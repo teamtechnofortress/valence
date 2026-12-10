@@ -4,7 +4,7 @@
 <div class="page-head"><h1>Record New Purchase</h1><a class="btn" href="{{ route('purchases.index') }}">Back</a></div>
 <div class="banner info">Saving adds these drinks to stock straight away. Record a purchase only when the goods have arrived.</div>
 
-<form class="card" method="POST" action="{{ route('purchases.store') }}">@csrf
+<form class="card" method="POST" action="{{ route('purchases.store') }}" enctype="multipart/form-data">@csrf
   <input type="hidden" name="token" value="{{ old('token', $token) }}">
   <div class="grid-2">
     <div><label for="supplier_id">Supplier <span class="req">*</span></label>
@@ -32,6 +32,10 @@
     </div>
     @if($hasTill)@include('purchases._till', ['label' => 'This cash came out of the till'])@endif
   </div>
+
+  <label for="invoice_files">Supplier's invoice (photo or PDF)</label>
+  <input type="file" id="invoice_files" name="invoice_files[]" accept="image/jpeg,image/png,image/webp,application/pdf" multiple>
+  <p class="help">Kept with this purchase so you can look at it later. You can also add it afterwards.</p>
 
   <label for="notes">Notes</label><textarea id="notes" name="notes" rows="2" maxlength="1000">{{ old('notes') }}</textarea>
   @if($needsCode)
