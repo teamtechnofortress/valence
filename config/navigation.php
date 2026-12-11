@@ -34,6 +34,7 @@ return [
     ['section' => 'PURCHASES', 'items' => [
         ['label' => 'Purchases', 'route' => 'purchases.index', 'uri' => '/purchases', 'permission' => 'purchases.view', 'icon' => '⬇', 'phase' => null],
         ['label' => 'Purchase Orders', 'route' => 'purchase-orders.index', 'uri' => '/purchase-orders', 'permission' => 'purchase_orders.view', 'icon' => '☰', 'phase' => null],
+        ['label' => 'Price Overview', 'route' => 'prices.index', 'uri' => '/price-overview', 'permission' => 'purchases.view', 'icon' => '⇵', 'phase' => null],
         ['label' => 'Suppliers', 'route' => 'suppliers.index', 'uri' => '/suppliers', 'permission' => 'suppliers.view', 'icon' => '☺', 'phase' => null],
     ]],
     ['section' => 'MANAGEMENT / REPORTS', 'items' => [

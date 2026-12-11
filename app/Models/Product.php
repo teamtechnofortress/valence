@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToBusiness;
+use App\Models\Concerns\RecordsPriceChanges;
 use App\Services\BatchStock;
 use App\Services\Settings;
 use App\Support\BusinessContext;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 
 class Product extends Model
 {
-    use BelongsToBusiness, SoftDeletes;
+    use BelongsToBusiness, SoftDeletes, RecordsPriceChanges;
 
     protected $guarded = [];
 

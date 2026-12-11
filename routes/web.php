@@ -23,6 +23,7 @@ use App\Http\Controllers\InvoiceAccountController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\PriceOverviewController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\PurchaseFileController;
@@ -266,6 +267,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->middleware('permission:suppliers.delete')->whereNumber('supplier')->name('suppliers.destroy');
 
         // Purchases (Section 10)
+        Route::get('/price-overview', [PriceOverviewController::class, 'index'])->middleware('permission:purchases.view')->name('prices.index');
+        Route::get('/price-overview/{product}', [PriceOverviewController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('product')->name('prices.show');
         Route::get('/purchases', [PurchaseController::class, 'index'])->middleware('permission:purchases.view')->name('purchases.index');
         Route::get('/purchases/create', [PurchaseController::class, 'create'])->middleware('permission:purchases.create')->name('purchases.create');
         Route::post('/purchases', [PurchaseController::class, 'store'])->middleware('permission:purchases.create')->name('purchases.store');
