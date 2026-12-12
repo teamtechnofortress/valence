@@ -1,0 +1,139 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ApiToken;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\User;
+use App\Services\Settings;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** The Android app's API: spec Section 20, "same account trades on web and Android with one ledger". */
+class ApiTest extends TestCase
+{
+    private User $owner;
+
+    private Product $product;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->owner = $this->registerBusiness();
+        $this->signedIn($this->owner);
+        $this->product = Product::create(['business_id' => $this->owner->business_id, 'store_id' => $this->owner->store()?->id,
+            'name' => 'Malt', 'sku' => 'MALT', 'barcode' => '5449000000996', 'unit' => 'Piece',
+            'selling_price' => 100000, 'cost' => 70000, 'stock' => 48, 'status' => 'active', 'allow_bulk_sale' => true]);
+        $this->product->bulkPrices()->create(['business_id' => $this->owner->business_id, 'bulk_unit' => 'Crate', 'units_per_bulk' => 24, 'price' => 2200000]);
+        Auth::logout();
+    }
+
+    /** Sends the following requests as that person's phone. */
+    private function phone(User $user): static
+    {
+        return $this->withToken(ApiToken::issue($user, 'Test phone'));
+    }
+
+    private function cart(string $quantity = '1', array $extra = []): array
+    {
+        return [['type' => 'product', 'id' => $this->product->id, 'qty' => $quantity] + $extra];
+    }
+
+    public function test_the_app_signs_in_with_the_website_password_and_a_signed_out_key_stops_working(): void
+    {
+        $this->postJson('/api/v1/login', ['identifier' => $this->owner->email, 'password' => 'wrong'])->assertUnprocessable();
+        $login = $this->postJson('/api/v1/login', ['identifier' => $this->owner->email, 'password' => self::PASSWORD])->assertOk();
+        $this->assertSame($this->owner->name, $login->json('user.name'));
+
+        $this->withToken($login->json('token'))->getJson('/api/v1/me')->assertOk();
+        $this->postJson('/api/v1/logout')->assertOk();
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+        $this->withToken('nonsense')->getJson('/api/v1/till')->assertUnauthorized();
+    }
+
+    public function test_a_deactivated_member_or_a_changed_password_signs_the_phone_out(): void
+    {
+        $member = $this->addMember($this->owner, 'Manager');
+        $this->phone($member)->getJson('/api/v1/me')->assertOk();
+        $member->update(['status' => 'inactive']);
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+
+        $this->phone($this->owner)->getJson('/api/v1/me')->assertOk();
+        $this->owner->update(['password' => 'Another123!']);
+        $this->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_a_sale_made_on_the_phone_is_the_same_sale_on_the_website(): void
+    {
+        $till = $this->phone($this->owner)->getJson('/api/v1/till')->assertOk();
+        $this->assertSame('5449000000996', $till->json('products.0.barcode'));
+        $this->assertArrayNotHasKey('cost', $till->json('products.0'));
+
+        $items = $this->cart('1', ['bulk_id' => $till->json('products.0.bulk.0.id')]);
+        $total = $this->postJson('/api/v1/till/quote', ['items' => $items])->assertOk()->json('total');
+        $body = ['token' => (string) Str::uuid(), 'items' => $items, 'method' => 'Cash', 'expected_total' => $total];
+        $id = $this->postJson('/api/v1/sales', $body)->assertCreated()->json('id');
+        $this->postJson('/api/v1/sales', $body)->assertCreated()->assertJsonPath('id', $id);
+
+        $this->assertSame(1, Sale::count());
+        $this->assertSame('24.000', (string) $this->product->fresh()->stock);
+        $number = Sale::find($id)->number;
+        $this->getJson('/api/v1/sales')->assertOk()->assertJsonPath('data.0.number', $number)->assertJsonPath('stats.count', 1);
+        $this->getJson("/api/v1/sales/{$id}/receipt")->assertOk()->assertJsonPath('title', $number);
+
+        $this->flushHeaders()->signedIn($this->owner)->get('/sales')->assertSee($number);
+    }
+
+    public function test_discount_and_price_limits_are_the_same_on_the_phone(): void
+    {
+        $settings = app(Settings::class);
+        $manager = $this->addMember($this->owner, 'Manager');
+        $cashier = $this->addMember($this->owner, 'Accountant');
+        $settings->setRaw($this->owner->business_id, 'discount_limits', [$manager->role_id => 10, $cashier->role_id => 0]);
+        $settings->setRaw($this->owner->business_id, 'wholesale_discount', ['tiers' => []]);
+        $quote = fn (array $extra, array $items) => $this->postJson('/api/v1/till/quote', ['items' => $items] + $extra);
+
+        $settings->set($this->owner->business_id, 'price_override', true);
+
+        $this->phone($manager);
+        $quote(['discount_type' => 'percent', 'discount_value' => '10'], $this->cart())->assertOk();
+        $quote(['discount_type' => 'percent', 'discount_value' => '11'], $this->cart())->assertUnprocessable();
+        $quote([], $this->cart('1', ['price' => '900']))->assertOk();
+
+        $this->phone($this->addMember($this->owner, 'Store Keeper'));
+        $quote([], $this->cart('1', ['price' => '900']))->assertForbidden();
+        $this->postJson('/api/v1/sales', ['token' => (string) Str::uuid(), 'items' => $this->cart(), 'method' => 'Cash', 'expected_total' => 100000])->assertForbidden();
+    }
+
+    public function test_a_presale_saved_on_the_phone_loads_by_code_and_moves_no_stock(): void
+    {
+        $saved = $this->phone($this->owner)->postJson('/api/v1/saved-sales', ['items' => $this->cart('3')])->assertCreated();
+        $this->getJson('/api/v1/saved-sales?code='.$saved->json('code'))->assertOk()->assertJsonCount(1);
+        $this->getJson('/api/v1/saved-sales/'.$saved->json('id').'/docket')->assertOk()->assertJsonPath('title', $saved->json('code'));
+        $this->assertSame('48.000', (string) $this->product->fresh()->stock);
+    }
+
+    public function test_products_and_customers_added_on_the_phone_appear_on_the_website(): void
+    {
+        $this->phone($this->owner)->postJson('/api/v1/products', ['name' => 'Chivita', 'selling_price' => '1,500', 'stock' => '12', 'status' => 'active'])
+            ->assertCreated()->assertJsonPath('data.stock', '12');
+        $customer = $this->postJson('/api/v1/customers', ['name' => 'Musa', 'phone' => '08031234567'])->assertCreated();
+        $this->getJson('/api/v1/products?q=Chiv')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/customers/'.$customer->json('data.id'))->assertOk()->assertJsonPath('data.name', 'Musa');
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonStructure(['sections']);
+
+        $this->flushHeaders()->signedIn($this->owner)->get('/products')->assertSee('Chivita');
+    }
+
+    public function test_one_business_never_reaches_anothers_records(): void
+    {
+        $other = $this->registerBusiness(['email' => 'other@example.com']);
+        $mine = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Musa', 'status' => 'active', 'type' => 'salesman']);
+
+        $this->phone($other)->getJson('/api/v1/customers/'.$mine->id)->assertNotFound();
+        $this->getJson('/api/v1/products')->assertOk()->assertJsonCount(0, 'data');
+    }
+}

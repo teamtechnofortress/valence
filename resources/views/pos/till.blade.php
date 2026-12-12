@@ -19,23 +19,15 @@
 
 <main class="pos{{ $till['locked'] ? ' locked' : '' }}">
   <section class="pos-picker" aria-label="Products">
-    <div class="pos-row">
-      <input type="text" id="scan" placeholder="Scan barcode here…" autocomplete="off" autofocus>
-      <button type="button" class="btn" id="scan-clear">Clear</button>
-      <span class="badge ok" id="scan-status" role="status">Ready</span>
-    </div>
+    <span class="badge ok" id="scan-status" role="status" hidden>Ready</span>
     <div class="pos-row">
       <select id="category" aria-label="Category" style="max-width:220px"></select>
-      <input type="text" id="search" placeholder="Search by name, SKU or barcode" autocomplete="off">
+      <input type="text" id="search" placeholder="Search by name or SKU" autocomplete="off" autofocus>
     </div>
     <div id="tiles" class="tiles"></div>
   </section>
 
   <section class="pos-cart" aria-label="Cart">
-    <div class="pos-row">
-      <label for="buyer-type" class="pos-label">Sell to</label>
-      <select id="buyer-type"><option value="salesman">Salesman</option></select>
-    </div>
     <div class="pos-row">
       <select id="customer" aria-label="Salesman"></select>
       <button type="button" class="btn sm" id="customer-new" hidden>+ New</button>
@@ -53,6 +45,7 @@
         <button type="button" class="btn sm" id="save">💾 Save</button>
         <button type="button" class="btn sm" id="load">📂 Load <span id="saved-count"></span></button>
         <button type="button" class="btn sm" id="preview" aria-label="Preview cart" title="Preview cart">👁</button>
+        <button type="button" class="btn sm" id="docket" aria-label="Save and print docket" title="Save and print docket" hidden>🧾 Docket</button>
         <button type="button" class="btn sm" id="empty" aria-label="Delete cart" title="Delete cart">🗑</button>
       </span>
     </div>
@@ -114,6 +107,7 @@
 <div class="pos-modal" id="saved-modal" hidden>
   <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="s-title">
     <h2 id="s-title">Saved sales</h2>
+    <div class="pos-row" id="code-find" hidden><input type="text" id="saved-code" placeholder="Code, e.g. PS-7K2QM" aria-label="Saved sale code" autocomplete="off"><button type="button" class="btn sm" id="saved-find">Load code</button></div>
     <div id="saved-list"></div>
     <div class="actions"><button type="button" class="btn" data-close="saved-modal">Close</button></div>
   </div>

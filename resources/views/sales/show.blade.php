@@ -114,4 +114,13 @@
 @elseif($sale->source === 'import')
   <p class="muted small">Imported sales are historical records and cannot be refunded.</p>
 @endif
+@if(auth()->user()->isOwner())
+<form class="card" method="POST" action="{{ route('sales.destroy', $sale) }}" id="delete-form" onsubmit="return confirm('Delete {{ $sale->number }} for good? This cannot be undone.')">
+  @csrf @method('DELETE')
+  <h2>Delete this sale</h2>
+  <p class="muted small">Only the Owner can do this. The sale is removed for good{{ $sale->status === 'completed' ? ' and its drinks go back into stock' : '' }}. Use it for sales made while testing; for a real sale, use Refund.</p>
+  @error('sale')<p class="err">{{ $message }}</p>@enderror
+  <button class="btn danger">Delete Sale</button>
+</form>
+@endif
 @endsection

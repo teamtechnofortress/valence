@@ -404,11 +404,11 @@ class ReturnsTest extends TestCase
         $id = $this->signedIn($this->owner)->postJson('/pos/customers', ['name' => 'Emeka', 'type' => 'salesman'])
             ->assertCreated()->assertJsonPath('type', 'salesman')->json('id');
         $this->postJson('/pos/customers', ['name' => 'X', 'type' => 'boss'])->assertJsonValidationErrors('type');
-        $this->get('/sales/create')->assertSee('id="buyer-type"', false);
+        $this->get('/sales/create')->assertDontSee('id="buyer-type"', false)->assertDontSee('Scan barcode', false);
 
         $sale = $this->sellOnCredit(1, Customer::findOrFail($id));
         $this->assertSame($id, Credit::firstOrFail()->customer_id);
-        $this->signedIn($this->owner)->get("/sales/{$sale->id}/receipt")->assertSee('Salesman: Emeka');
+        $this->signedIn($this->owner)->get("/sales/{$sale->id}/receipt")->assertSeeInOrder(['Salesman', 'Emeka']);
     }
 
     public function test_businesses_that_already_exist_get_the_new_access(): void

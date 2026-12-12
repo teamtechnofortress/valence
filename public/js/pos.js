@@ -42,7 +42,7 @@
     return n;
   }
   function option(value, label) { return el('option', { value: value, text: label }); }
-  function status(text, bad) { $('scan-status').textContent = text; $('scan-status').className = 'badge ' + (bad ? 'bad' : 'ok'); }
+  function status(text, bad) { $('scan-status').hidden = !text; $('scan-status').textContent = text; $('scan-status').className = 'badge ' + (bad ? 'bad' : 'ok'); }
   function showError(text) { $('error').textContent = text || ''; $('error').hidden = !text; }
 
   // ---- product picker ----
@@ -127,26 +127,7 @@
     $('m-price').textContent = money(c.tier ? c.tier.price : c.variant ? c.variant.price : picked.price);
     $('m-stock').textContent = picked.type === 'product' ? 'Stock: ' + (c.variant ? c.variant.stock : picked.stock) + ' ' + picked.unit : '';
   }
-  function closeModal() { $('modal').hidden = true; $('scan').focus(); }
-
-  function scan() {
-    var code = $('scan').value.trim().toLowerCase();
-    if (!code) return;
-    var hits = [];
-    T.products.forEach(function (p) {
-      var v = (p.variants || []).filter(function (x) { return [x.barcode, x.sku].some(function (c) { return c && c.toLowerCase() === code; }); });
-      v.forEach(function (x) { hits.push({ p: p, v: x }); });
-      if (!v.length && [p.barcode, p.sku].some(function (c) { return c && c.toLowerCase() === code; })) hits.push({ p: p, v: null });
-    });
-    $('scan').value = '';
-    if (!hits.length) return status('Not found: ' + code, true);
-    if (hits.length > 1) { $('search').value = code; renderTiles(); return status('Several match — pick one', true); }
-    var h = hits[0];
-    if (soldOut(h.p)) return status(h.p.name + ' is out of stock', true);
-    if ((h.p.variants || []).length && !h.v) return openModal(h.p);
-    addLine(h.p, h.v, null, 1);
-    status('Added ' + h.p.name);
-  }
+  function closeModal() { $('modal').hidden = true; $('search').focus(); }
 
   // ---- cart ----
   function renderCart() {
@@ -184,7 +165,7 @@
     renderDiscountHelp(t);
     renderBalance(t);
     $('complete').disabled = !cart.length || !T.canComplete || busy;
-    $('save').disabled = $('preview').disabled = !cart.length || busy;
+    $('save').disabled = $('preview').disabled = $('docket').disabled = !cart.length || busy;
     $('empty').disabled = (!cart.length && !savedId) || busy;
     $('loaded').hidden = !savedId;
   }
@@ -268,7 +249,7 @@
     var q = $('customer-search').value.trim().toLowerCase(), sel = $('customer');
     var keep = selected !== undefined ? String(selected) : sel.value;
     sel.innerHTML = '';
-    sel.appendChild(option('', 'Walk-in Customer'));
+    sel.appendChild(option('', 'Select a salesman'));
     T.customers.forEach(function (c) {
       if (q && String(c.id) !== keep && (c.name + ' ' + (c.phone || '')).toLowerCase().indexOf(q) < 0) return;
       sel.appendChild(option(c.id, c.name + (c.phone ? ' · ' + c.phone : '') + (c.status === 'blocked' ? ' (blocked)' : '')));
@@ -309,13 +290,16 @@
     showError(''); renderCustomers(''); renderCart(); syncPayment();
   }
   function showCount(n) { $('saved-count').textContent = n ? '(' + n + ')' : ''; }
-  function save() {
+  // A docket is a saved cart with its slip printed, so the code on it can be loaded.
+  function save(docket) {
     if (busy || !cart.length) return;
+    if (!$('customer').value) return showError('Choose a salesman first.');
     busy = true; showError(''); renderTotals();
     post(T.urls.saved, { saved_id: savedId, items: items(), customer_id: $('customer').value || null,
       discount_type: $('discount-type').value, discount_value: $('discount').value, note: $('note').value
     }).then(function (res) {
-      busy = false; reset(); showCount(res.waiting); status('Sale saved');
+      busy = false; reset(); showCount(res.waiting); status('Sale saved' + (T.codes ? ' — ' + res.code : ''));
+      if (docket === true) window.location.href = res.docket;
     }).catch(function (e) {
       busy = false; showError(e.message); renderTotals();
     });
@@ -354,8 +338,17 @@
     $('saved-modal').hidden = true;
     renderCart(); syncPayment();
   }
+  function findByCode() {
+    var code = $('saved-code').value.trim();
+    if (!code) return;
+    post(T.urls.saved + '?code=' + encodeURIComponent(code), null, 'GET').then(function (list) {
+      if (!list.length) return status('No saved sale has that code', true), $('saved-code').select();
+      loadSaved(list[0]);
+    }).catch(function (e) { showError(e.message); });
+  }
   function openSaved() {
     var box = $('saved-list');
+    $('saved-code').value = '';
     box.innerHTML = '';
     box.appendChild(el('p', { class: 'muted', text: 'Loading…' }));
     $('saved-modal').hidden = false;
@@ -365,8 +358,8 @@
       if (!list.length) box.appendChild(el('p', { class: 'muted', text: 'No saved sales.' }));
       list.forEach(function (s) {
         box.appendChild(el('div', { class: 'saved-row' }, [
-          el('div', {}, [el('b', { text: (s.customer ? s.customer.name : 'Walk-in Customer') + ' · ' + money(s.total) }),
-            el('div', { class: 'muted small', text: 'Saved by ' + s.by + ' · ' + s.at })]),
+          el('div', {}, [el('b', { text: (s.customer ? s.customer.name : 'No salesman') + ' · ' + money(s.total) }),
+            el('div', { class: 'muted small', text: (T.codes ? s.code + ' · ' : '') + 'Saved by ' + s.by + ' · ' + s.at })]),
           el('button', { type: 'button', class: 'btn sm primary', text: 'Load', onclick: function () { loadSaved(s); } })
         ]));
       });
@@ -378,7 +371,7 @@
       box.appendChild(el('div', { class: 'saved-row' + (extra || '') }, [el('div', { text: label }), el('b', { text: value })]));
     };
     box.innerHTML = '';
-    $('p-who').textContent = b ? b.name : 'Walk-in Customer';
+    $('p-who').textContent = b ? b.name : 'No salesman';
     cart.forEach(function (l) { row(l.name + ' — ' + l.detail + ' · ' + l.qty + ' × ' + money(l.price), money(lineTotal(l))); });
     row('Total items', itemCount());
     row('Subtotal', money(t.sub));
@@ -398,6 +391,7 @@
 
   function complete() {
     if (busy || !cart.length) return;
+    if (!$('customer').value) return showError('Choose a salesman first.');
     var t = totals(), m = $('method').value;
     var body = {
       token: token,
@@ -447,8 +441,6 @@
   });
   $('search').addEventListener('input', renderTiles);
   $('category').addEventListener('change', renderTiles);
-  $('scan').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); scan(); } });
-  $('scan-clear').addEventListener('click', function () { $('scan').value = ''; status('Ready'); $('scan').focus(); });
   $('m-variant').addEventListener('change', modalPrice);
   $('m-unit').addEventListener('change', modalPrice);
   $('m-minus').addEventListener('click', function () { $('m-qty').value = Math.max(1, (Number($('m-qty').value) || 1) - 1); });
@@ -464,6 +456,11 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
   $('empty').addEventListener('click', deleteCart);
   $('save').addEventListener('click', save);
+  $('docket').hidden = !T.dockets;
+  $('docket').addEventListener('click', function () { save(true); });
+  $('code-find').hidden = !T.codes;
+  $('saved-find').addEventListener('click', findByCode);
+  $('saved-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); findByCode(); } });
   $('load').addEventListener('click', openSaved);
   $('preview').addEventListener('click', preview);
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
@@ -500,8 +497,8 @@
 
   // Paying for a saved sale: the cart is there to be read, not changed.
   if (T.locked) {
-    ['customer-search', 'customer-new', 'save', 'load', 'empty', 'discount-help'].forEach(function (id) { $(id).hidden = true; });
-    $('customer').disabled = $('buyer-type').disabled = $('discount-type').disabled = true;
+    ['customer-search', 'customer-new', 'save', 'load', 'docket', 'empty', 'discount-help'].forEach(function (id) { $(id).hidden = true; });
+    $('customer').disabled = $('discount-type').disabled = true;
     $('discount').readOnly = $('note').readOnly = true;
   }
   if (T.load) loadSaved(T.load);

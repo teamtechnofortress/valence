@@ -61,8 +61,8 @@ return [
 
     'payment_methods' => [
         'Cash', 'Bank Transfer',
-        'Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5',
-        'Wallet', 'Split Payment', 'Credit Sale', 'First Bank', 'UBA',
+        'Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5', 'Moniepoint - Valence 6',
+        'Wallet', 'Split Payment', 'Credit Sale', 'First Bank', 'UBA', 'UBA POS',
     ],
 
     'order_channels' => ['Walk-in', 'Phone', 'Website', 'WhatsApp', 'Instagram', 'Other'],

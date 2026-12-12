@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CustomerController;
+use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\SaleController;
+use App\Http\Controllers\Api\V1\TillController;
+use App\Http\Controllers\SavedSaleController;
+use Illuminate\Support\Facades\Route;
+
+// The Android app, under /api/v1. Same services, permissions and ledger as the website.
+Route::name('api.')->group(function () {
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
+    Route::post('/login/code', [AuthController::class, 'code'])->middleware('throttle:10,1')->name('login.code');
+
+    Route::middleware('api.token')->group(function () {
+        Route::get('/me', [AuthController::class, 'me'])->name('me');
+        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+        Route::get('/dashboard', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
+
+        // Till
+        Route::get('/till', [TillController::class, 'show'])->middleware('permission:sales.create,sales.complete')->name('till');
+        Route::post('/till/quote', [TillController::class, 'quote'])->middleware('permission:sales.create,sales.complete')->name('till.quote');
+        Route::post('/till/customers', [TillController::class, 'storeCustomer'])->middleware('permission:customers.create')->name('till.customer');
+        Route::post('/till/authorization-code', [TillController::class, 'sendCode'])->middleware(['permission:sales.complete', 'throttle:5,1'])->name('till.code');
+        Route::post('/sales', [TillController::class, 'store'])->middleware('permission:sales.complete')->name('sales.store');
+
+        // Saved sales, presales and dockets
+        Route::get('/saved-sales', [SavedSaleController::class, 'index'])->middleware('permission:sales.create,sales.complete')->name('saved.index');
+        Route::post('/saved-sales', [SavedSaleController::class, 'store'])->middleware('permission:sales.create')->name('saved.store');
+        Route::get('/saved-sales/{saved}', [TillController::class, 'savedSale'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.show');
+        Route::get('/saved-sales/{saved}/docket', [TillController::class, 'docketSlip'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.docket');
+        Route::delete('/saved-sales/{saved}', [SavedSaleController::class, 'destroy'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.destroy');
+
+        // Sales History
+        Route::get('/sales', [SaleController::class, 'list'])->middleware('permission:sales.view')->name('sales.index');
+        Route::get('/sales/{sale}/receipt', [SaleController::class, 'receiptSlip'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt');
+        Route::post('/sales/{sale}/refund', [SaleController::class, 'refundSale'])->middleware('permission:sales.refund')->whereNumber('sale')->name('sales.refund');
+
+        // Products and customers
+        Route::get('/products', [ProductController::class, 'list'])->middleware('permission:products.view')->name('products.index');
+        Route::post('/products', [ProductController::class, 'add'])->middleware('permission:products.create')->name('products.store');
+        Route::get('/customers', [CustomerController::class, 'list'])->middleware('permission:customers.view')->name('customers.index');
+        Route::post('/customers', [CustomerController::class, 'add'])->middleware('permission:customers.create')->name('customers.store');
+        Route::get('/customers/{customer}', [CustomerController::class, 'detail'])->middleware('permission:customers.view')->whereNumber('customer')->name('customers.show');
+    });
+});

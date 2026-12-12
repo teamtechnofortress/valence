@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\SavedSale;
 use App\Services\ActivityLogger;
 use App\Services\Checkout;
+use App\Services\Settings;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -19,14 +20,54 @@ class SavedSaleController extends Controller
     }
 
     /** Saved Sales in the menu: what is waiting to be paid for. */
-    public function waiting(Request $request)
+    public function waiting(Request $request, Settings $settings)
     {
-        return view('pos.saved', ['sales' => $this->saved($request)]);
+        $user = $request->user();
+        $codes = self::codesOn($settings, $user->business_id);
+
+        if ($codes && $request->filled('code')) {
+            $found = SavedSale::visibleTo($user)->withCode($request->string('code'))->first();
+
+            return $found ? redirect()->route('sales.waiting.open', $found->id)
+                : redirect()->route('sales.waiting')->with('error', 'No saved sale has the code '.$request->string('code').'. It may already be completed.');
+        }
+
+        return view('pos.saved', ['sales' => $this->saved($request), 'codes' => $codes]);
+    }
+
+    /** Presales and dockets are both loaded by their code. */
+    public static function codesOn(Settings $settings, int $businessId): bool
+    {
+        return $settings->get($businessId, 'presale_enabled') || $settings->get($businessId, 'dockets_enabled');
+    }
+
+    /** The slip handed to the buyer: what is waiting to be paid for. Nothing has been sold yet. */
+    public function docket(Request $request, Checkout $checkout, Settings $settings, int $saved)
+    {
+        $user = $request->user();
+        abort_unless($settings->get($user->business_id, 'dockets_enabled'), 404);
+        $saved = SavedSale::visibleTo($user)->with(['user', 'customer'])->findOrFail($saved);
+        $cart = $saved->cart;
+
+        // Priced as whoever saved it, so their price and discount rights still apply.
+        $quote = $checkout->quote($saved->user, $cart['items'], $cart['discount_value'] ?? null, $saved->customer_id, $cart['discount_type'] ?? 'percent');
+
+        $keys = ['receipt_header', 'payment_instructions', 'receipt_paper_width', 'receipt_margin'];
+
+        return view('pos.docket', [
+            'saved' => $saved,
+            'quote' => $quote,
+            'business' => $user->business,
+            'store' => $user->store(),
+            'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $settings->get($user->business_id, $k)])->all(),
+        ]);
     }
 
     private function saved(Request $request)
     {
-        return SavedSale::visibleTo($request->user())->with(['user', 'customer'])->orderBy('id')->get();
+        return SavedSale::visibleTo($request->user())->with(['user', 'customer'])
+            ->when($request->filled('code'), fn ($query) => $query->withCode($request->string('code')))
+            ->orderBy('id')->get();
     }
 
     public function store(Request $request, Checkout $checkout)
@@ -69,7 +110,12 @@ class SavedSaleController extends Controller
 
         ActivityLogger::log('save', 'Sales', 'Saved a sale of '.Money::format($saved->total).' for '.($customer?->name ?? 'a walk-in customer'), $user);
 
-        return response()->json(['id' => $saved->id, 'waiting' => SavedSale::visibleTo($user)->count()], 201);
+        return response()->json([
+            'id' => $saved->id,
+            'code' => $saved->code,
+            'docket' => route('sales.saved.docket', $saved->id),
+            'waiting' => SavedSale::visibleTo($user)->count(),
+        ], 201);
     }
 
     /** Only the owner deletes: not whoever takes payment, nor whoever saved it. */

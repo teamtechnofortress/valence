@@ -9,6 +9,7 @@ use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Services\Checkout;
 use App\Services\Refunds;
+use App\Services\SaleDeletion;
 use App\Services\SalesImport;
 use App\Services\Settings;
 use App\Support\Csv;
@@ -29,7 +30,7 @@ class SalesController extends Controller
 
     private const FILTERS = ['q', 'method', 'from', 'to', 'min', 'max'];
 
-    public function __construct(private Settings $settings, private Checkout $checkout) {}
+    public function __construct(protected Settings $settings, protected Checkout $checkout) {}
 
     public function index(Request $request)
     {
@@ -42,16 +43,7 @@ class SalesController extends Controller
 
         $stats = null;
         if ($tab === 'overview' && $request->user()->hasPermission('sales.view_overview')) {
-            // Refunded, cancelled and returned sales are not sales any more; part returns come off the rest.
-            $kept = (clone $query)->where('status', 'completed');
-            $stats = [
-                'total' => (int) (clone $kept)->sum('total') - (int) (clone $kept)->sum('returned_total'),
-                'count' => (clone $kept)->count(),
-                'items' => (float) SaleItem::whereIn('sale_id', (clone $kept)->select('id'))
-                    // 1.0 * keeps SQLite from doing whole-number division.
-                    ->selectRaw('COALESCE(SUM(CASE WHEN service_id IS NULL THEN base_units - 1.0 * base_units * returned_quantity / quantity ELSE quantity - returned_quantity END), 0) AS n')
-                    ->value('n'),
-            ];
+            $stats = $this->stats($query);
         }
 
         $sales = $this->ordered($query, $tab)
@@ -70,6 +62,22 @@ class SalesController extends Controller
             'methods' => collect($this->checkout->tenders($bid))
                 ->merge(Payment::distinct()->pluck('method'))->unique()->values(),
         ]);
+    }
+
+    /** @return array{total: int, count: int, items: float} */
+    protected function stats(Builder $query): array
+    {
+        // Refunded, cancelled and returned sales are not sales any more; part returns come off the rest.
+        $kept = (clone $query)->where('status', 'completed');
+
+        return [
+            'total' => (int) (clone $kept)->sum('total') - (int) (clone $kept)->sum('returned_total'),
+            'count' => (clone $kept)->count(),
+            'items' => (float) SaleItem::whereIn('sale_id', (clone $kept)->select('id'))
+                // 1.0 * keeps SQLite from doing whole-number division.
+                ->selectRaw('COALESCE(SUM(CASE WHEN service_id IS NULL THEN base_units - 1.0 * base_units * returned_quantity / quantity ELSE quantity - returned_quantity END), 0) AS n')
+                ->value('n'),
+        ];
     }
 
     public function show(Request $request, Sale $sale)
@@ -101,6 +109,14 @@ class SalesController extends Controller
         $refunds->process($request->user(), $sale, $v['method'] ?? null, $v['reason']);
 
         return redirect()->route('sales.show', $sale)->with('success', "{$sale->number} refunded. Stock has been restored.");
+    }
+
+    public function destroy(Request $request, Sale $sale, SaleDeletion $deletion)
+    {
+        $this->authorizeView($request, $sale);
+        $deletion->delete($request->user(), $sale);
+
+        return redirect()->route('sales.index')->with('success', "{$sale->number} deleted.");
     }
 
     public function export(Request $request)
@@ -185,7 +201,7 @@ class SalesController extends Controller
     // ---- Helpers ------------------------------------------------------------
 
     /** @return array{0: string, 1: array, 2: mixed} tab, usable filters, and a redirect when a filter is invalid. */
-    private function filters(Request $request): array
+    protected function filters(Request $request): array
     {
         $tab = $request->query('tab') === 'refunded' ? 'refunded' : 'overview';
         $input = collect(self::FILTERS)->mapWithKeys(fn ($k) => [$k => $request->query($k)])
@@ -214,7 +230,7 @@ class SalesController extends Controller
         return [$tab, $input, null];
     }
 
-    private function filtered(Request $request, string $tab, array $f): Builder
+    protected function filtered(Request $request, string $tab, array $f): Builder
     {
         $zone = $this->settings->get($request->user()->business_id, 'timezone');
         $from = isset($f['from']) ? Carbon::parse($f['from'], $zone)->startOfDay()->utc() : null;
@@ -279,7 +295,7 @@ class SalesController extends Controller
             ->paginate(25, ['*'], 'rpage')->withQueryString();
     }
 
-    private function ordered(Builder $query, string $tab): Builder
+    protected function ordered(Builder $query, string $tab): Builder
     {
         if ($tab === 'refunded') {
             $query->orderByDesc(Refund::select('refunded_at')->whereColumn('refunds.sale_id', 'sales.id'));
@@ -290,7 +306,7 @@ class SalesController extends Controller
         return $query->orderByDesc('id');
     }
 
-    private function authorizeView(Request $request, Sale $sale): void
+    protected function authorizeView(Request $request, Sale $sale): void
     {
         $user = $request->user();
         abort_unless($sale->user_id === $user->id || $user->hasPermission('dashboard.view_all_team'), 403, 'You can only open your own sales.');

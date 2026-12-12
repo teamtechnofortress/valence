@@ -22,7 +22,14 @@ class PriceOverviewTest extends TestCase
         $change = PriceChange::sole();
         $this->assertSame([500000, 700000, $owner->id], [$change->old_cost, $change->new_cost, $change->user_id]);
         $this->get('/price-overview')->assertOk()->assertSeeInOrder(['50cl RGB Coke', '₦5,000.00', '₦7,000.00', '₦2,000.00', 'NBC']);
-        $this->get("/price-overview/{$coke->id}")->assertOk()->assertSee('₦5,000.00')->assertSee('₦7,000.00')->assertSee('NBC');
+        $this->get("/price-overview/{$coke->id}")->assertOk()->assertSee('₦5,000.00')->assertSee('₦7,000.00')->assertSee('NBC')->assertSee('First order');
+
+        // Ordering again at the same price is still its own row.
+        $this->post('/purchases', ['token' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'purchase_date' => now('Africa/Lagos')->toDateString(),
+            'payment' => 'full', 'method' => 'Cash', 'items' => [['what' => "{$coke->id}::", 'qty' => '1', 'cost' => '7000']]])->assertSessionHasNoErrors();
+        $this->get('/price-overview/orders')->assertOk()->assertSeeInOrder(['No change', 'First order'])->assertSee('RGB-COK-50');
+        $this->get('/price-overview')->assertSee('RGB-COK-50')->assertSee('+40%')->assertSee('Download Excel');
+        $this->get('/price-overview/download.xlsx')->assertOk()->assertHeader('content-disposition', 'attachment; filename="product-price-overview.xlsx"');
     }
 
     public function test_changing_stock_alone_records_nothing_and_other_roles_are_kept_out(): void

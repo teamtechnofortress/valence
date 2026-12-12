@@ -146,6 +146,50 @@ class SalesHistoryTest extends TestCase
         $this->assertSame(1, RegisterEntry::where('type', 'refund')->count());
     }
 
+    public function test_only_the_owner_can_delete_a_sale_and_the_stock_comes_back(): void
+    {
+        $manager = $this->addMember($this->owner, 'Manager');
+        $sale = $this->sell($manager);
+        $this->assertSame(239.0, $this->stock());
+
+        $this->signedIn($manager)->get("/sales/{$sale->id}")->assertDontSee('Delete Sale');
+        $this->delete("/sales/{$sale->id}")->assertForbidden();
+        $this->assertDatabaseCount('sales', 1);
+
+        $this->signedIn($this->owner)->get("/sales/{$sale->id}")->assertSee('Delete Sale');
+        $this->delete("/sales/{$sale->id}")->assertRedirect('/sales')->assertSessionHas('success');
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(0, (int) RegisterEntry::sum('amount'));
+        $this->assertSame(240.0, $this->stock());
+        $this->assertSame(1, ActivityLog::where('module', 'Sales')->where('action', 'delete')->count());
+    }
+
+    public function test_a_refunded_sale_is_deleted_without_putting_stock_back_twice(): void
+    {
+        $sale = $this->sell($this->owner);
+        $this->refund($this->owner, $sale);
+        $this->assertSame(240.0, $this->stock());
+
+        $this->delete("/sales/{$sale->id}")->assertRedirect('/sales');
+        $this->assertSame(240.0, $this->stock());
+        $this->assertDatabaseCount('refunds', 0);
+    }
+
+    public function test_a_sale_with_returns_cannot_be_deleted(): void
+    {
+        $sale = $this->sell($this->owner, ['items' => [['type' => 'product', 'id' => $this->malt->id, 'qty' => '2']], 'expected_total' => 86000]);
+        $this->signedIn($this->owner)->post('/sales/returns', [
+            'sale' => $sale->id, 'token' => (string) Str::uuid(), 'qty' => [$sale->items()->first()->id => '1'],
+            'reason' => 'customer_cancelled', 'method' => 'Cash', 'confirm' => '1',
+        ]);
+
+        $this->from("/sales/{$sale->id}")->delete("/sales/{$sale->id}")->assertSessionHasErrors('sale');
+        $this->assertDatabaseCount('sales', 1);
+    }
+
     public function test_refunding_needs_the_process_refunds_permission(): void
     {
         $cashier = $this->addMember($this->owner, 'Accountant');

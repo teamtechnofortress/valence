@@ -25,6 +25,16 @@ class User extends Authenticatable
 
     private ?array $permissionCache = null;
 
+    protected static function booted(): void
+    {
+        // A new password signs every phone out.
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('password')) {
+                ApiToken::where('user_id', $user->id)->delete();
+            }
+        });
+    }
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class)->withoutGlobalScope('business');

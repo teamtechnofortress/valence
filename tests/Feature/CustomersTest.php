@@ -196,7 +196,7 @@ class CustomersTest extends TestCase
         $this->signedIn($this->owner)->get("/customers/{$customer->id}")->assertSee('31/01/2026');
         $this->sell($customer, 'Cash')->assertCreated();
         $sale = Sale::withoutGlobalScope('business')->firstOrFail();
-        $this->signedIn($this->owner)->get("/sales/{$sale->id}/receipt")->assertSee('Area: Yaba')->assertDontSee('Since:');
+        $this->signedIn($this->owner)->get("/sales/{$sale->id}/receipt")->assertSeeInOrder(['Area', 'Yaba'])->assertDontSee('Since:');
 
         $this->signedIn($this->owner)->post('/settings-customer-fields', ['label' => 'phone', 'type' => 'text'])->assertSessionHasErrors('label');
         $this->signedIn($this->owner)->post('/settings-customer-fields', ['label' => 'Size', 'type' => 'dropdown'])->assertSessionHasErrors('options');

@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SavedSale;
 use App\Services\Checkout;
+use App\Services\Settings;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -101,8 +102,32 @@ class SavedSalesTest extends TestCase
     {
         $owner = $this->registerBusiness();
 
-        $this->assertSame(['Cash', 'Bank Transfer', 'Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3',
-            'Moniepoint - Valence 4', 'Moniepoint - Valence 5', 'Wallet', 'Split Payment', 'Credit Sale', 'First Bank', 'UBA'],
+        $this->assertSame(['Cash', 'Bank Transfer', 'Moniepoint - Valence 1', 'Moniepoint - Valence 2',
+            'Moniepoint - Valence 4', 'Moniepoint - Valence 5', 'Moniepoint - Valence 6', 'Wallet', 'Split Payment', 'Credit Sale', 'First Bank', 'UBA', 'UBA POS'],
             app(Checkout::class)->methods($owner->business_id));
+    }
+
+    /** Section 23: a presale or docket loads by code and never touched stock. */
+    public function test_a_presale_or_docket_loads_by_code_and_moves_no_stock(): void
+    {
+        $owner = $this->registerBusiness();
+        $this->signedIn($owner);
+        $product = Product::create(['business_id' => $owner->business_id, 'store_id' => $owner->store()?->id, 'name' => 'Malt', 'sku' => 'MALT', 'unit' => 'Cases',
+            'selling_price' => 850000, 'cost' => 720000, 'stock' => 10, 'status' => 'active']);
+
+        $saved = $this->postJson('/pos/saved', ['items' => [['type' => 'product', 'id' => $product->id, 'qty' => '2']]])->assertCreated();
+        $code = $saved->json('code');
+        $this->assertMatchesRegularExpression('/^PS-[A-Z2-9]{5}$/', $code);
+
+        $this->getJson('/pos/saved?code='.strtolower(substr($code, 3)))->assertOk()->assertJsonCount(1)->assertJsonPath('0.code', $code);
+        $this->getJson('/pos/saved?code=PS-NOPE1')->assertOk()->assertJsonCount(0);
+        $this->get('/sales/saved?code='.$code)->assertRedirect('/sales/saved/'.$saved->json('id'));
+        $this->get($saved->json('docket'))->assertOk()->assertSee('DOCKET — NOT A RECEIPT')->assertSee($code);
+
+        $this->assertSame('10.000', (string) $product->fresh()->stock);
+        $this->assertSame(0, Sale::count());
+
+        app(Settings::class)->set($owner->business, 'dockets_enabled', false);
+        $this->get($saved->json('docket'))->assertNotFound();
     }
 }

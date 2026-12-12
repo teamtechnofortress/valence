@@ -31,10 +31,10 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
-use App\Http\Controllers\SavedSaleController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SalesmanAccountController;
+use App\Http\Controllers\SavedSaleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StockCountController;
@@ -146,6 +146,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/sales', [PosController::class, 'store'])->middleware('permission:sales.complete')->name('sales.store');
         Route::get('/pos/saved', [SavedSaleController::class, 'index'])->middleware('permission:sales.create')->name('sales.saved');
         Route::post('/pos/saved', [SavedSaleController::class, 'store'])->middleware('permission:sales.create')->name('sales.saved.store');
+        Route::get('/pos/saved/{saved}/docket', [SavedSaleController::class, 'docket'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('sales.saved.docket');
         Route::delete('/pos/saved/{saved}', [SavedSaleController::class, 'destroy'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('sales.saved.destroy');
         Route::post('/pos/customers', [PosController::class, 'storeCustomer'])->middleware('permission:customers.create')->name('sales.customer');
         Route::post('/pos/authorization-code', [PosController::class, 'sendCode'])->middleware(['permission:sales.complete', 'throttle:5,1'])->name('sales.code');
@@ -157,6 +158,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/sales/import/template', [SalesController::class, 'template'])->middleware('permission:sales.edit')->name('sales.import.template');
         Route::post('/sales/import', [SalesController::class, 'import'])->middleware('permission:sales.edit')->name('sales.import');
         Route::get('/sales/{sale}', [SalesController::class, 'show'])->middleware('permission:sales.view')->whereNumber('sale')->name('sales.show');
+        Route::delete('/sales/{sale}', [SalesController::class, 'destroy'])->whereNumber('sale')->name('sales.destroy');
         Route::post('/sales/{sale}/refund', [SalesController::class, 'refund'])->middleware('permission:sales.refund')->whereNumber('sale')->name('sales.refund');
 
         // Returns & Cancellations (Section 8)
@@ -268,6 +270,8 @@ Route::middleware('auth')->group(function () {
 
         // Purchases (Section 10)
         Route::get('/price-overview', [PriceOverviewController::class, 'index'])->middleware('permission:purchases.view')->name('prices.index');
+        Route::get('/price-overview/orders', [PriceOverviewController::class, 'orders'])->middleware('permission:purchases.view')->name('prices.orders');
+        Route::get('/price-overview/download.xlsx', [PriceOverviewController::class, 'export'])->middleware('permission:purchases.view')->name('prices.export');
         Route::get('/price-overview/{product}', [PriceOverviewController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('product')->name('prices.show');
         Route::get('/purchases', [PurchaseController::class, 'index'])->middleware('permission:purchases.view')->name('purchases.index');
         Route::get('/purchases/create', [PurchaseController::class, 'create'])->middleware('permission:purchases.create')->name('purchases.create');

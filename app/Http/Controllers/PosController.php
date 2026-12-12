@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SavedSale;
 use App\Models\Service;
+use App\Models\User;
 use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
 use App\Services\AuthorizationCodes;
@@ -23,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 /** POS / New Sale — /sales/create (spec Section 7). */
 class PosController extends Controller
 {
-    public function __construct(private Settings $settings, private Checkout $checkout) {}
+    public function __construct(protected Settings $settings, protected Checkout $checkout) {}
 
     public function create(Request $request, AuthorizationCodes $codes, ?int $saved = null)
     {
@@ -32,6 +33,18 @@ class PosController extends Controller
         if ($saved && ! $open) {
             return redirect()->route('sales.waiting')->with('error', 'That saved sale was already completed or deleted.');
         }
+
+        return view('pos.till', ['store' => $user->store(), 'till' => $this->tillData($user, $open)]);
+    }
+
+    /**
+     * Everything the till needs to build a cart, for the web screen and the Android app alike.
+     *
+     * @return array<string, mixed>
+     */
+    protected function tillData(User $user, ?SavedSale $open = null): array
+    {
+        $codes = app(AuthorizationCodes::class);
         $bid = $user->business_id;
         $get = fn (string $key) => $this->settings->get($bid, $key);
         $bulk = (bool) $get('bulk_sale');
@@ -64,44 +77,43 @@ class PosController extends Controller
 
         $zone = $get('timezone');
 
-        return view('pos.till', [
-            'store' => $user->store(),
-            'till' => [
-                'products' => $products,
-                'services' => $services,
-                'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
-                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status', 'type', 'price_group', 'store_credit']),
-                'methods' => $this->checkout->methods($bid),
-                'tenders' => $this->checkout->tenders($bid),
-                'tax' => $this->checkout->taxFor($bid),
-                'maxDiscount' => $this->settings->maxDiscountFor($bid, $user->role_id),
-                'wholesale' => app(WholesaleDiscount::class)->get($bid)['tiers'],
-                'caseUnits' => WholesaleDiscount::CASE_UNITS,
-                'canPrice' => $user->hasPermission('sales.alter_price') && $get('price_override'),
-                'canBackdate' => $user->hasPermission('sales.backdate') && $get('backdated_sales'),
-                'canComplete' => $user->hasPermission('sales.complete'),
-                'canAddCustomer' => $user->hasPermission('customers.create'),
-                'decimals' => (bool) $get('decimal_quantity'),
-                'negativeStock' => (bool) $get('negative_stock'),
-                'needsCode' => $codes->required($user, 'credit_sale'),
-                'creditDays' => (int) $get('credit_term_days'),
-                'today' => Carbon::now($zone)->toDateString(),
-                'timezone' => $zone,
-                'layout' => $get('display_mode'),
-                'savedCount' => SavedSale::visibleTo($user)->count(),
-                'load' => $open?->forTill(),
-                'canDelete' => $user->isOwner(),
-                // Without "create sales" the saved cart can only be paid for, not changed.
-                'locked' => ! $user->hasPermission('sales.create'),
-                'token' => (string) Str::uuid(),
-                'urls' => [
-                    'complete' => route('sales.store'),
-                    'customer' => route('sales.customer'),
-                    'code' => route('sales.code'),
-                    'saved' => route('sales.saved'),
-                ],
+        return [
+            'products' => $products,
+            'services' => $services,
+            'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
+            'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'status', 'type', 'price_group', 'store_credit']),
+            'methods' => $this->checkout->methods($bid),
+            'tenders' => $this->checkout->tenders($bid),
+            'tax' => $this->checkout->taxFor($bid),
+            'maxDiscount' => $this->settings->maxDiscountFor($bid, $user->role_id),
+            'wholesale' => app(WholesaleDiscount::class)->get($bid)['tiers'],
+            'caseUnits' => WholesaleDiscount::CASE_UNITS,
+            'canPrice' => $user->hasPermission('sales.alter_price') && $get('price_override'),
+            'canBackdate' => $user->hasPermission('sales.backdate') && $get('backdated_sales'),
+            'canComplete' => $user->hasPermission('sales.complete'),
+            'canAddCustomer' => $user->hasPermission('customers.create'),
+            'decimals' => (bool) $get('decimal_quantity'),
+            'negativeStock' => (bool) $get('negative_stock'),
+            'needsCode' => $codes->required($user, 'credit_sale'),
+            'creditDays' => (int) $get('credit_term_days'),
+            'today' => Carbon::now($zone)->toDateString(),
+            'timezone' => $zone,
+            'layout' => $get('display_mode'),
+            'savedCount' => SavedSale::visibleTo($user)->count(),
+            'codes' => SavedSaleController::codesOn($this->settings, $bid),
+            'dockets' => (bool) $get('dockets_enabled'),
+            'load' => $open?->forTill(),
+            'canDelete' => $user->isOwner(),
+            // Without "create sales" the saved cart can only be paid for, not changed.
+            'locked' => ! $user->hasPermission('sales.create'),
+            'token' => (string) Str::uuid(),
+            'urls' => [
+                'complete' => route('sales.store'),
+                'customer' => route('sales.customer'),
+                'code' => route('sales.code'),
+                'saved' => route('sales.saved'),
             ],
-        ]);
+        ];
     }
 
     public function store(Request $request)
@@ -148,6 +160,7 @@ class PosController extends Controller
         $sale = $this->checkout->complete($request->user(), $input, $loaded);
 
         return response()->json([
+            'id' => $sale->id,
             'number' => $sale->number,
             'receipt' => route('sales.receipt', ['sale' => $sale, 'new' => 1]),
         ], 201);

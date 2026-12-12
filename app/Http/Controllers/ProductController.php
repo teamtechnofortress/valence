@@ -65,13 +65,20 @@ class ProductController extends Controller
             return $this->storeBulk($request);
         }
 
+        $product = $this->createFrom($request);
+
+        return redirect()->route('products.index')->with('success', "{$product->name} added.");
+    }
+
+    protected function createFrom(Request $request): Product
+    {
         $v = $this->validateSingle($request, null);
         $product = Product::create($this->attributesFrom($request, $v) + ['has_variants' => false]);
         $this->syncBulkPrices($request, $product);
 
         ActivityLogger::log('create', 'Products', "Added product {$product->name} ({$product->sku})");
 
-        return redirect()->route('products.index')->with('success', "{$product->name} added.");
+        return $product;
     }
 
     public function edit(Product $product)

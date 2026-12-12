@@ -22,6 +22,16 @@ class PurchaseItem extends Model
         return $this->belongsTo(Purchase::class);
     }
 
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class)->withTrashed();
+    }
+
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
     /** "Crate of 24", or just "Crate". */
     public function unitLabel(): string
     {

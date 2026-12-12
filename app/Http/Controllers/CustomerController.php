@@ -72,10 +72,17 @@ class CustomerController extends Controller
 
     public function store(Request $request)
     {
+        $customer = $this->createFrom($request);
+
+        return redirect()->route('customers.show', $customer)->with('success', "{$customer->name} added.");
+    }
+
+    protected function createFrom(Request $request): Customer
+    {
         $customer = Customer::create($this->validated($request, null));
         ActivityLogger::log('create', 'Customers', "Added {$customer->type} {$customer->name} ({$customer->code})");
 
-        return redirect()->route('customers.show', $customer)->with('success', "{$customer->name} added.");
+        return $customer;
     }
 
     public function show(Request $request, Customer $customer)

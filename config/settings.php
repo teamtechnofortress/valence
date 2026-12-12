@@ -85,7 +85,7 @@ return [
         ]],
 
         'presale' => ['label' => 'Presale & Dockets', 'fields' => [
-            'presale_enabled' => ['type' => 'bool', 'default' => true, 'label' => 'Presale (save a cart as PS-… code; stock is not reserved)'],
+            'presale_enabled' => ['type' => 'bool', 'default' => true, 'label' => 'Presale codes (each saved cart gets a PS-… code to load it by; stock is not reserved)'],
             'dockets_enabled' => ['type' => 'bool', 'default' => true, 'label' => 'Dockets (slip marked "DOCKET — NOT A RECEIPT"; stock is not reserved)'],
         ]],
 

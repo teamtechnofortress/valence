@@ -89,6 +89,12 @@ class TenancyAndScopeTest extends TestCase
                 || str_starts_with($route->uri(), 'forgot') || str_starts_with($route->uri(), 'up') || str_starts_with($route->uri(), 'storage')) {
                 continue;
             }
+            // The app's routes answer "sign in" rather than redirecting to a web page.
+            if (str_starts_with($route->uri(), 'api/')) {
+                $this->getJson('/'.$route->uri())->assertUnauthorized();
+
+                continue;
+            }
             $this->get('/'.ltrim($route->uri(), '/'))->assertRedirect('/login');
         }
     }
