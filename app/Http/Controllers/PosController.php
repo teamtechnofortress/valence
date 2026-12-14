@@ -14,6 +14,7 @@ use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
+use App\Services\DocumentPdf;
 use App\Services\Settings;
 use App\Services\WholesaleDiscount;
 use Illuminate\Http\Request;
@@ -225,12 +226,16 @@ class PosController extends Controller
         $keys = ['receipt_style', 'receipt_header', 'receipt_footer', 'tax_id', 'payment_instructions', 'receipt_paper_width',
             'receipt_margin', 'receipt_text_size', 'receipt_show_customer', 'receipt_auto_print', 'show_tax_on_receipt'];
 
-        return view('pos.receipt', [
+        $pdf = $request->boolean('pdf');
+        $page = view('pos.receipt', [
             'sale' => $sale->load(['items', 'payments', 'credit', 'customer', 'user', 'store', 'refund', 'returns']),
             'business' => $user->business,
             'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $this->settings->get($user->business_id, $k)])->all(),
             'isNew' => $request->boolean('new'),
             'customerFields' => CustomerField::where('print_on_receipt', true)->orderBy('id')->get(),
+            'pdf' => $pdf,
         ]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->slip($page->render(), (float) $page->getData()['cfg']['receipt_paper_width']), 'Receipt '.$sale->number.'.pdf') : $page;
     }
 }

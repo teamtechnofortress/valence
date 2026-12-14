@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
+use App\Services\DocumentPdf;
 use App\Services\InvoiceAccounts;
 use App\Services\Invoicing;
 use App\Services\Settings;
@@ -102,7 +103,10 @@ class InvoiceController extends Controller
 
     public function print(Request $request, Invoice $invoice)
     {
-        return view('invoices.print', $this->document($request, $invoice));
+        $pdf = $request->boolean('pdf');
+        $page = view('invoices.print', $this->document($request, $invoice) + ['pdf' => $pdf]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->a4($page->render()), 'Invoice '.$invoice->number.'.pdf') : $page;
     }
 
     public function edit(Request $request, Invoice $invoice)

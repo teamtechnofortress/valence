@@ -278,6 +278,22 @@ class InvoicesTest extends TestCase
         $this->get("/invoices/{$invoice->id}/print")->assertSee('<div>Rumuokoro Branch</div>', false);
     }
 
+    public function test_invoices_and_delivery_notes_can_be_downloaded_as_pdf_for_sharing(): void
+    {
+        $invoice = $this->invoice();
+        $note = $this->note($invoice);
+
+        foreach (["/invoices/{$invoice->id}/print?pdf=1", "/delivery-notes/{$note->id}/print?pdf=1"] as $url) {
+            $res = $this->signedIn($this->owner)->get($url)->assertOk();
+            $this->assertSame('application/pdf', $res->headers->get('Content-Type'));
+            $this->assertStringStartsWith('%PDF', $res->getContent());
+        }
+
+        // The share button asks for that PDF, and another business cannot get it.
+        $this->get("/invoices/{$invoice->id}")->assertSee('?pdf=1', false)->assertSee('Share on WhatsApp');
+        $this->signedIn($this->registerBusiness())->get("/invoices/{$invoice->id}/print?pdf=1")->assertNotFound();
+    }
+
     public function test_print_shows_the_payment_instructions_and_totals(): void
     {
         app(Settings::class)->set($this->owner->business_id, 'payment_instructions', 'GTBank 0123456789');

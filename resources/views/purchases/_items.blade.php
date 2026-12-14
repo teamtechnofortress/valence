@@ -32,9 +32,11 @@
   <tr><td><b>{{ $purchase->balance() < 0 ? 'Supplier owes you' : 'Balance due' }}</b></td><td class="right"><b data-figure="balance">{{ money(abs($purchase->balance())) }}</b></td></tr>
 </table>
 @php $ours = $purchase->ourRecords(); @endphp
-<table class="mini" style="max-width:360px;margin-top:12px" id="our-records">
-  <tr><td colspan="2"><b>Our Records</b></td></tr>
+<div class="ours" id="our-records" style="max-width:360px;margin-top:12px">
+<div class="ours-title">Our Records</div>
+<table class="mini">
   <tr><td>Total Qty Rcvd</td><td class="right" data-figure="received">{{ $ours['quantity'] }}</td></tr>
   <tr><td>Total Value of Qty Rcvd</td><td class="right" data-figure="ours">{{ money($ours['total']) }}</td></tr>
   <tr><td><b>Refund expected from Supplier</b></td><td class="right"><b data-figure="refund">{{ money($ours['refund']) }}</b></td></tr>
 </table>
+</div>

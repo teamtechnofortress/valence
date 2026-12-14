@@ -22,8 +22,8 @@
 <div class="{{ $paperwork ? 'sums-wrap' : '' }}">
 @if($paperwork)
 <div class="ours">
+  <div class="ours-title">Our Records</div>
   <table class="mini" aria-live="polite">
-    <tr><td colspan="2"><b>Our Records</b></td></tr>
     <tr><td>Total Qty Rcvd</td><td class="right" id="s-received"></td></tr>
     <tr><td>Total Value of Qty Rcvd</td><td class="right" id="s-ours"></td></tr>
     <tr><td><b>Refund expected from Supplier</b></td><td class="right"><b id="s-refund"></b></td></tr>

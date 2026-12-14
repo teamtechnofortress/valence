@@ -124,6 +124,10 @@ class PurchaseOrdersTest extends TestCase
         $this->get("/purchase-orders/{$order->id}")->assertOk()->assertSee('No stock has been added')->assertSee('₦66,650.00')->assertSee('Share on WhatsApp');
         $this->get("/purchase-orders/{$order->id}/print")->assertOk()->assertSee('Purchase Order')->assertSee('Bottling Co')->assertSee('15/12/2026');
         $this->get('/purchases')->assertOk()->assertSee('No purchases yet.');
+
+        $pdf = $this->get("/purchase-orders/{$order->id}/print?pdf=1")->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
     }
 
     public function test_receiving_adds_what_arrived_at_the_edited_cost(): void

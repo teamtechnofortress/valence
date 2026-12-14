@@ -1,4 +1,5 @@
 @php
+  $pdf = $pdf ?? false;
   $width = (int) $cfg['receipt_paper_width'];
   $margin = max(0, min(10, (int) $cfg['receipt_margin']));
   $size = ['small' => '11px', 'medium' => '12.5px', 'large' => '14px'][$cfg['receipt_text_size']] ?? '12.5px';
@@ -10,7 +11,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Receipt {{ $sale->number }}</title>
   <style>
-    @page { size: {{ $width }}mm auto; margin: 0; }
+    @if($pdf)@page { margin: 0; }@else @page { size: {{ $width }}mm auto; margin: 0; }@endif
     * { box-sizing: border-box; }
     body { margin: 0; background: #eef0f4; font: {{ $size }}/1.5 {{ $cfg['receipt_style'] === 'classic' ? '"Courier New",monospace' : 'system-ui,Arial,sans-serif' }}; color: #1d2433; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .receipt { width: {{ $width }}mm; margin: 16px auto; background: #fff; padding: 5mm {{ $margin }}mm; overflow-wrap: anywhere; border-radius: 6px; }
@@ -41,18 +42,21 @@
     .tools a, .tools button { font: inherit; padding: 9px 16px; border-radius: 7px; border: 1px solid #cfd4e0; background: #fff; color: #1d2433; text-decoration: none; cursor: pointer; }
     .tools button { background: #ff4d00; border-color: #ff4d00; color: #fff; }
     .toast { max-width: 420px; margin: 16px auto 0; padding: 10px 14px; border-radius: 8px; background: #e8f7ee; color: #12663a; text-align: center; font-family: system-ui, sans-serif; }
+    @if($pdf) body { background: #fff; font-family: 'DejaVu Sans', sans-serif; } .receipt { width: auto; margin: 0; border-radius: 0; } @endif
     @media print { body { background: #fff; } .receipt { margin: 0; } .tools, .toast { display: none; } }
   </style>
 </head>
 <body>
+@unless($pdf)
 @if($isNew)<div class="toast" role="status">New sale of {{ money($sale->total) }} at {{ $sale->store?->name }}</div>@endif
 @php $share = app(\App\Services\Slips::class)->receiptMessage($sale, $business->name); @endphp
 <div class="tools">
   <button type="button" onclick="window.print()">Print receipt</button>
-  @include('partials.share', ['title' => 'Receipt '.$sale->number, 'text' => $share, 'phone' => $sale->customer?->phone])
+  @include('partials.share', ['pdf' => route('sales.receipt', $sale).'?pdf=1', 'name' => 'Receipt '.$sale->number.'.pdf', 'text' => $share, 'phone' => $sale->customer?->phone])
   @can('sales.create')<a href="{{ route('sales.create') }}">New Sale</a>@endcan
   @can('sales.complete')<a href="{{ route('sales.waiting') }}">Saved Sales</a>@endcan
 </div>
+@endunless
 
 <div class="receipt">
   <div class="brand">
@@ -119,6 +123,7 @@
   <div class="foot">@if($cfg['receipt_footer']){!! nl2br(e($cfg['receipt_footer'])) !!}@else<b>Thank you!</b>@endif</div>
 </div>
 
-@if($isNew && $cfg['receipt_auto_print'])<script>window.addEventListener('load', function () { window.print(); });</script>@endif
+<div id="doc-end" style="height:1px"></div>
+@if($isNew && $cfg['receipt_auto_print'] && ! $pdf)<script>window.addEventListener('load', function () { window.print(); });</script>@endif
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -15,9 +16,22 @@ class Business extends Model
     /** The company logo shown on invoices and other printed documents, if one was uploaded. */
     public function logoUrl(): ?string
     {
-        $path = app(\App\Services\Settings::class)->getRaw($this, 'business_logo');
+        $path = app(Settings::class)->getRaw($this, 'business_logo');
 
         return $path && is_file(public_path(ltrim($path, '/'))) ? $path : null;
+    }
+
+    /** The logo as a data address, for pages turned into PDF (which cannot fetch it from the web). */
+    public function logoData(): ?string
+    {
+        $path = $this->logoUrl();
+        if (! $path) {
+            return null;
+        }
+        $file = public_path(ltrim($path, '/'));
+        $mime = @mime_content_type($file) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($file));
     }
 
     /** Single-store build: every business has exactly one store. */

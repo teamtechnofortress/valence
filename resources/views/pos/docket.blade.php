@@ -1,4 +1,5 @@
 @php
+  $pdf = $pdf ?? false;
   $width = (int) $cfg['receipt_paper_width'];
   $margin = max(0, min(10, (int) $cfg['receipt_margin']));
   $qty = fn ($q) => rtrim(rtrim(number_format((float) $q, 3, '.', ''), '0'), '.');
@@ -9,7 +10,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Docket {{ $saved->code }}</title>
   <style>
-    @page { size: {{ $width }}mm auto; margin: 0; }
+    @if($pdf)@page { margin: 0; }@else @page { size: {{ $width }}mm auto; margin: 0; }@endif
     * { box-sizing: border-box; }
     body { margin: 0; background: #eef0f4; font: 12.5px/1.4 system-ui,Arial,sans-serif; color: #000; }
     .receipt { width: {{ $width }}mm; margin: 16px auto; background: #fff; padding: 4mm {{ $margin }}mm; overflow-wrap: anywhere; }
@@ -20,17 +21,20 @@
     .total td { font-weight: 700; font-size: 1.15em; }
     .tools { display: flex; gap: 8px; justify-content: center; margin: 16px; }
     .tools a, .tools button { font: inherit; padding: 9px 16px; border-radius: 7px; border: 1px solid #cfd4e0; background: #fff; color: #1d2433; text-decoration: none; cursor: pointer; }
+    @if($pdf) body { background: #fff; font-family: 'DejaVu Sans', sans-serif; } .receipt { width: auto; margin: 0; } @endif
     @media print { body { background: #fff; } .receipt { margin: 0; } .tools { display: none; } }
   </style>
 </head>
 <body>
 @php $share = app(\App\Services\Slips::class)->docketMessage($saved, $quote, $business->name); @endphp
+@unless($pdf)
 <div class="tools">
   <button type="button" onclick="window.print()">Print docket</button>
-  @include('partials.share', ['title' => 'Docket '.$saved->code, 'text' => $share, 'phone' => $saved->customer?->phone])
+  @include('partials.share', ['pdf' => request()->fullUrlWithQuery(['pdf' => 1]), 'name' => 'Docket '.$saved->code.'.pdf', 'text' => $share, 'phone' => $saved->customer?->phone])
   @can('sales.create')<a href="{{ route('sales.create') }}">Back to till</a>@endcan
   @can('sales.complete')<a href="{{ route('sales.waiting') }}">Saved Sales</a>@endcan
 </div>
+@endunless
 
 <div class="receipt">
   <div class="c">
@@ -62,5 +66,6 @@
   <hr>
   <div class="c">Nothing is sold or set aside until this is paid for.</div>
 </div>
+<div id="doc-end" style="height:1px"></div>
 </body>
 </html>

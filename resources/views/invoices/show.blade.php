@@ -20,7 +20,7 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('invoices.index') }}">Back</a>
     <a class="btn" href="{{ route('invoices.print', $invoice) }}" target="_blank">Print / PDF</a>
-    @include('partials.share', ['title' => 'Invoice '.$invoice->number, 'text' => $share, 'phone' => $invoice->buyerPhone()])
+    @include('partials.share', ['pdf' => route('invoices.print', $invoice).'?pdf=1', 'name' => 'Invoice '.$invoice->number.'.pdf', 'text' => $share, 'phone' => $invoice->buyerPhone()])
     @if($user->hasPermission('invoices.edit') && ($invoice->isDraft() || $live))<a class="btn" href="{{ route('invoices.edit', $invoice) }}">Edit</a>@endif
   </div>
 </div>

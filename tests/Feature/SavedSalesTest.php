@@ -123,6 +123,9 @@ class SavedSalesTest extends TestCase
         $this->getJson('/pos/saved?code=PS-NOPE1')->assertOk()->assertJsonCount(0);
         $this->get('/sales/saved?code='.$code)->assertRedirect('/sales/saved/'.$saved->json('id'));
         $this->get($saved->json('docket'))->assertOk()->assertSee('DOCKET — NOT A RECEIPT')->assertSee($code)->assertSee('Share on WhatsApp');
+        $pdf = $this->get($saved->json('docket').'?pdf=1')->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
 
         $this->assertSame('10.000', (string) $product->fresh()->stock);
         $this->assertSame(0, Sale::count());

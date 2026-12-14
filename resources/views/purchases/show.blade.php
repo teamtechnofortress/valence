@@ -16,7 +16,7 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('purchases.index') }}">Back</a>
     <a class="btn" href="{{ route('purchases.print', $purchase) }}" target="_blank">View Invoice / PDF</a>
-    @include('partials.share', ['title' => 'Purchase '.$purchase->number, 'text' => $share, 'phone' => $purchase->supplier->phone])
+    @include('partials.share', ['pdf' => route('purchases.print', $purchase).'?pdf=1', 'name' => 'Purchase '.$purchase->number.'.pdf', 'text' => $share, 'phone' => $purchase->supplier->phone])
     @if($user->hasPermission('purchases.edit'))<a class="btn" href="{{ route('purchases.edit', $purchase) }}">Edit Purchase</a>@endif
     @if($canReturn)<a class="btn" href="{{ route('purchases.return', $purchase) }}">Return to Supplier</a>@endif
   </div>

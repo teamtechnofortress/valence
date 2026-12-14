@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DeliveryNote;
 use App\Models\Invoice;
 use App\Services\ActivityLogger;
+use App\Services\DocumentPdf;
 use App\Services\Invoicing;
 use Illuminate\Http\Request;
 
@@ -30,7 +31,10 @@ class DeliveryNoteController extends Controller
 
     public function print(Request $request, DeliveryNote $note)
     {
-        return view('delivery-notes.print', $this->document($request, $note));
+        $pdf = $request->boolean('pdf');
+        $page = view('delivery-notes.print', $this->document($request, $note) + ['pdf' => $pdf]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->a4($page->render()), 'Delivery note '.$note->number.'.pdf') : $page;
     }
 
     public function update(Request $request, DeliveryNote $note)

@@ -154,6 +154,14 @@ class PurchasesTest extends TestCase
             ->assertSee('Our Records')->assertDontSee('Batch number');
     }
 
+    public function test_a_purchase_can_be_downloaded_as_pdf_for_sharing(): void
+    {
+        $purchase = $this->purchase();
+        $res = $this->get("/purchases/{$purchase->id}/print?pdf=1")->assertOk();
+        $this->assertSame('application/pdf', $res->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $res->getContent());
+    }
+
     public function test_an_older_invoice_does_not_undo_a_newer_price(): void
     {
         $bottles = fn (string $cost) => [['what' => "{$this->malt->id}::", 'qty' => '5', 'cost' => $cost]];

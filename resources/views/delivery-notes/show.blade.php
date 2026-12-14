@@ -14,7 +14,7 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('invoices.show', $invoice) }}">Back to invoice</a>
     <a class="btn" href="{{ route('delivery-notes.print', $note) }}" target="_blank">Print / PDF</a>
-    @include('partials.share', ['title' => 'Delivery note '.$note->number, 'text' => $share, 'phone' => $invoice->buyerPhone()])
+    @include('partials.share', ['pdf' => route('delivery-notes.print', $note).'?pdf=1', 'name' => 'Delivery note '.$note->number.'.pdf', 'text' => $share, 'phone' => $invoice->buyerPhone()])
   </div>
 </div>
 @if($stopped)<div class="banner error">The invoice is {{ $invoice->sale->status }}. Do not deliver on this note.</div>@endif

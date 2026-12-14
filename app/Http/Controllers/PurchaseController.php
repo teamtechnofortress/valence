@@ -7,6 +7,7 @@ use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
+use App\Services\DocumentPdf;
 use App\Services\Purchases;
 use App\Services\Settings;
 use Illuminate\Database\Eloquent\Builder;
@@ -135,7 +136,10 @@ class PurchaseController extends Controller
 
     public function print(Request $request, Purchase $purchase)
     {
-        return view('purchases.print', $this->document($request, $purchase));
+        $pdf = $request->boolean('pdf');
+        $page = view('purchases.print', $this->document($request, $purchase) + ['pdf' => $pdf]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->a4($page->render()), 'Purchase '.$purchase->number.'.pdf') : $page;
     }
 
     public function edit(Purchase $purchase)

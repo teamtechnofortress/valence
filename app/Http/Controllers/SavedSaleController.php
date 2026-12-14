@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\SavedSale;
 use App\Services\ActivityLogger;
 use App\Services\Checkout;
+use App\Services\DocumentPdf;
 use App\Services\Settings;
 use App\Support\Money;
 use Illuminate\Http\Request;
@@ -54,13 +55,17 @@ class SavedSaleController extends Controller
 
         $keys = ['receipt_header', 'payment_instructions', 'receipt_paper_width', 'receipt_margin'];
 
-        return view('pos.docket', [
+        $pdf = $request->boolean('pdf');
+        $page = view('pos.docket', [
             'saved' => $saved,
             'quote' => $quote,
             'business' => $user->business,
             'store' => $user->store(),
             'cfg' => collect($keys)->mapWithKeys(fn ($k) => [$k => $settings->get($user->business_id, $k)])->all(),
+            'pdf' => $pdf,
         ]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->slip($page->render(), (float) $page->getData()['cfg']['receipt_paper_width']), 'Docket '.$saved->code.'.pdf') : $page;
     }
 
     private function saved(Request $request)

@@ -124,6 +124,9 @@ class SalesHistoryTest extends TestCase
         $this->get('/sales')->assertSee('Refunded');
         $this->get("/sales/{$sale->id}")->assertSee('Money returned')->assertDontSee('Process Refund');
         $this->get("/sales/{$sale->id}/receipt")->assertSee('REFUNDED')->assertSee('Share on WhatsApp');
+        $pdf = $this->get("/sales/{$sale->id}/receipt?pdf=1")->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
 
         $log = ActivityLog::where('module', 'Sales')->where('action', 'refund')->firstOrFail();
         $this->assertStringContainsString($sale->number, $log->description);

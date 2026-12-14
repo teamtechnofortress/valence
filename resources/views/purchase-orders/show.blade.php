@@ -14,7 +14,7 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('purchase-orders.index') }}">Back</a>
     <a class="btn" href="{{ route('purchase-orders.print', $order) }}" target="_blank">Print PDF</a>
-    @include('partials.share', ['title' => 'Purchase order '.$order->number, 'text' => $share, 'phone' => $order->supplier?->phone])
+    @include('partials.share', ['pdf' => route('purchase-orders.print', $order).'?pdf=1', 'name' => 'Purchase order '.$order->number.'.pdf', 'text' => $share, 'phone' => $order->supplier?->phone])
     @if($order->canBeSupplied() && $user->hasPermission('purchase_orders.edit'))<a class="btn primary" href="{{ route('supplies.create', $order) }}">Send from Warehouse</a>@endif
     @if($order->canBeReceived() && $user->hasPermission('purchase_orders.edit'))<a class="btn" href="{{ route('purchase-orders.edit', $order) }}">Edit</a>@endif
     @if($order->canBeReceived() && $user->hasPermission('purchase_orders.receive'))<a class="btn primary" href="{{ route('purchase-orders.receive', $order) }}">{{ $order->status === 'partial' ? 'Receive the rest' : 'Receive / Process into Purchase' }}</a>@endif

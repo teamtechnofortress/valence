@@ -6,6 +6,7 @@ use App\Models\BulkPrice;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Services\AuthorizationCodes;
+use App\Services\DocumentPdf;
 use App\Services\PurchaseOrders;
 use App\Services\Purchases;
 use App\Services\Settings;
@@ -96,7 +97,10 @@ class PurchaseOrderController extends Controller
 
     public function print(Request $request, PurchaseOrder $order)
     {
-        return view('purchase-orders.print', $this->document($request, $order));
+        $pdf = $request->boolean('pdf');
+        $page = view('purchase-orders.print', $this->document($request, $order) + ['pdf' => $pdf]);
+
+        return $pdf ? app(DocumentPdf::class)->response(app(DocumentPdf::class)->a4($page->render()), 'Purchase order '.$order->number.'.pdf') : $page;
     }
 
     public function status(Request $request, PurchaseOrder $order)
