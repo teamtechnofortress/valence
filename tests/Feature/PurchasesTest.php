@@ -112,7 +112,7 @@ class PurchasesTest extends TestCase
         $this->assertSame(25000, (int) $this->malt->fresh()->cost);
         $this->assertSame(40000, $this->malt->fresh()->selling_price);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Share on WhatsApp')->assertSee('NBC-881')->assertSee('₦6,000.00')->assertSee('₦8,500.00')->assertSee('₦64,500.00');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Share on WhatsApp')->assertSee('NBC-881')->assertSee('₦6,000.00')->assertSee('₦64,500.00');
         $this->get("/purchases/{$purchase->id}/print")->assertOk()->assertSee('Bottling Co')->assertSee($purchase->number);
         $this->get('/purchases')->assertOk()->assertSee($purchase->number)->assertSee('Unpaid');
     }
@@ -133,7 +133,7 @@ class PurchasesTest extends TestCase
         $this->assertSame([9.0, 5355000, 401625, 5756625], [$ours['quantity'], $ours['subtotal'] + $ours['excise'], $ours['tax'], $ours['total']]);
         $this->assertSame(6396250 - 5756625, $ours['refund']);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Short by 1')->assertSee('Our Records')->assertSee('Refund expected from Supplier');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Short by 1')->assertSee('Excise Tax Nig.')->assertDontSee('Selling price')->assertDontSee('Cost each')->assertDontSee('Promo each')->assertSee('Our Records')->assertSee('Refund expected from Supplier');
 
         // Only what arrived can go back.
         $this->sendBack($purchase, '10')->assertSessionHasErrors('qty');

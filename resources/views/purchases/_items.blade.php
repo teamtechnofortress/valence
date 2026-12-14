@@ -1,16 +1,14 @@
-<table>
-  <thead><tr><th>Product</th><th>Qty Inv.</th><th>Qty Rcvd</th><th class="right">Cost each</th><th class="right">Promo each</th><th class="right">Excise Tax Nig. each</th><th class="right">Selling price</th><th>Batch</th><th>Expiry</th><th class="right">Line total</th></tr></thead>
+<table class="pur-items">
+  <thead><tr><th>Product</th><th>Qty Inv.</th><th>Qty Rcvd</th><th class="right">Cost</th><th class="right">Promo</th><th class="right">Excise Tax Nig.</th><th>Expiry</th><th class="right">Line Total</th></tr></thead>
   <tbody>
   @foreach($purchase->items as $item)
     <tr>
       <td>{{ $item->name }}</td>
-      <td>{{ (float) $item->quantity }} × {{ $item->unitLabel() }}@if((float) $item->returned_quantity > 0)<div class="small muted">{{ (float) $item->returned_quantity }} sent back</div>@endif</td>
-      <td>{{ $item->received() }}@if($item->received() != (float) $item->quantity) <span class="badge bad">{{ $item->received() < (float) $item->quantity ? 'Short by '.round((float) $item->quantity - $item->received(), 3) : 'Over by '.round($item->received() - (float) $item->quantity, 3) }}</span>@endif</td>
+      <td>{{ (float) $item->quantity }}@if((float) $item->returned_quantity > 0)<div class="small muted">{{ (float) $item->returned_quantity }} sent back</div>@endif</td>
+      <td>{{ $item->received() }}@if($item->received() != (float) $item->quantity)<div class="small muted">{{ $item->received() < (float) $item->quantity ? 'Short by '.round((float) $item->quantity - $item->received(), 3) : 'Over by '.round($item->received() - (float) $item->quantity, 3) }}</div>@endif</td>
       <td class="right">{{ money($item->unit_cost) }}</td>
       <td class="right">{{ $item->promo > 0 ? '-'.money($item->promo) : '—' }}</td>
       <td class="right">{{ money($item->excise_each) }}</td>
-      <td class="right">{{ money($item->selling_price) }}</td>
-      <td>{{ $item->batch_no ?? '—' }}</td>
       <td>{{ $item->expiry_date ? fmt_date($item->expiry_date->toDateString().' 12:00') : '—' }}</td>
       <td class="right">{{ money($item->line_total) }}</td>
     </tr>

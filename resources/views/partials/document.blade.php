@@ -13,6 +13,7 @@
     h1 { margin: 0; font-size: 22px; } h2 { margin: 0; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
     table { width: 100%; border-collapse: collapse; margin-top: 18px; }
     th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+    table.pur-items th { white-space: nowrap; padding: 6px 4px; font-size: 10px; } table.pur-items td { padding: 6px 4px; font-size: 12px; overflow-wrap: normal; word-break: normal; } table.pur-items td:first-child { min-width: 130px; } table.pur-items td.right, table.pur-items td:nth-child(7) { white-space: nowrap; }
     th { border-bottom: 2px solid #111; font-size: 11px; text-transform: uppercase; }
     .right { text-align: right; white-space: nowrap; } .muted { color: #555; } .small { font-size: 11px; }
     .logo { display: block; max-height: 90px; max-width: 240px; margin-bottom: 8px; }
