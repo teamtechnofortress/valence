@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
 use App\Services\DocumentPdf;
+use App\Services\PurchaseDeletion;
 use App\Services\Purchases;
 use App\Services\Settings;
 use Illuminate\Database\Eloquent\Builder;
@@ -132,6 +133,13 @@ class PurchaseController extends Controller
             'needsCode' => $this->codes->required($request->user(), 'purchase'),
             'token' => (string) Str::uuid(),
         ]);
+    }
+
+    public function destroy(Request $request, Purchase $purchase, PurchaseDeletion $deletion)
+    {
+        $deletion->delete($request->user(), $purchase);
+
+        return redirect()->route('purchases.index')->with('success', "{$purchase->number} deleted.");
     }
 
     public function print(Request $request, Purchase $purchase)

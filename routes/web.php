@@ -282,6 +282,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/purchases/{purchase}/files', [PurchaseFileController::class, 'store'])->middleware('permission:purchases.create,purchases.edit')->whereNumber('purchase')->name('purchases.files.store');
         Route::get('/purchases/{purchase}/files/{file}', [PurchaseFileController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.files.show');
         Route::delete('/purchases/{purchase}/files/{file}', [PurchaseFileController::class, 'destroy'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.files.destroy');
+        Route::delete('/purchases/{purchase}', [PurchaseController::class, 'destroy'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.destroy');
         Route::get('/purchases/{purchase}/print', [PurchaseController::class, 'print'])->middleware('permission:purchases.view')->whereNumber('purchase')->name('purchases.print');
         Route::get('/purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->middleware('permission:purchases.edit')->whereNumber('purchase')->name('purchases.edit');
         Route::put('/purchases/{purchase}', [PurchaseController::class, 'update'])->middleware('permission:purchases.edit')->whereNumber('purchase')->name('purchases.update');

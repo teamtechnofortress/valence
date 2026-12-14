@@ -93,4 +93,13 @@
   </form>
 </div>
 @endif
+@if(auth()->user()->isOwner())
+<form class="card" method="POST" action="{{ route('purchases.destroy', $purchase) }}" onsubmit="return confirm('Delete {{ $purchase->number }} for good? The drinks come out of stock again. This cannot be undone.')">
+  @csrf @method('DELETE')
+  <h2>Delete this purchase</h2>
+  <p class="muted small">Only the Owner can do this. The purchase, its payments and its supplier's invoice files are removed for good, and the drinks it added leave the stock. Use it for a purchase entered by mistake or while testing.</p>
+  @error('purchase')<p class="err">{{ $message }}</p>@enderror
+  <button class="btn danger">Delete Purchase</button>
+</form>
+@endif
 @endsection

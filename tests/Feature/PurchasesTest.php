@@ -162,6 +162,38 @@ class PurchasesTest extends TestCase
         $this->assertStringStartsWith('%PDF', $res->getContent());
     }
 
+    public function test_only_the_owner_can_delete_a_purchase_and_the_stock_comes_back_out(): void
+    {
+        $purchase = $this->purchase(['payment' => 'full', 'method' => 'Bank Transfer']);
+        $this->assertSame(252.0, $this->stock());
+
+        $keeper = $this->addMember($this->owner, 'Store Keeper');
+        $this->signedIn($keeper)->delete("/purchases/{$purchase->id}")->assertForbidden();
+        $this->assertSame(1, Purchase::withoutGlobalScope('business')->count());
+
+        $this->signedIn($this->owner)->get("/purchases/{$purchase->id}")->assertSee('Delete Purchase');
+        $this->delete("/purchases/{$purchase->id}")->assertRedirect('/purchases');
+
+        $this->assertSame(0, Purchase::withoutGlobalScope('business')->count());
+        $this->assertSame(0, PurchaseItem::withoutGlobalScope('business')->count());
+        $this->assertSame([], $this->payments($purchase));
+        $this->assertSame(12.0, $this->stock());
+    }
+
+    public function test_a_purchase_whose_drinks_were_sold_or_sent_back_cannot_be_deleted(): void
+    {
+        $purchase = $this->purchase();
+        $this->signedIn($this->owner);
+        Product::withoutGlobalScope('business')->whereKey($this->malt->id)->update(['stock' => 100]);
+        $this->delete("/purchases/{$purchase->id}")->assertSessionHasErrors('purchase');
+        $this->assertSame(1, Purchase::withoutGlobalScope('business')->count());
+
+        Product::withoutGlobalScope('business')->whereKey($this->malt->id)->update(['stock' => 252]);
+        $this->sendBack($purchase, '1')->assertSessionHasNoErrors();
+        $this->delete("/purchases/{$purchase->id}")->assertSessionHasErrors('purchase');
+        $this->assertSame(1, Purchase::withoutGlobalScope('business')->count());
+    }
+
     public function test_an_older_invoice_does_not_undo_a_newer_price(): void
     {
         $bottles = fn (string $cost) => [['what' => "{$this->malt->id}::", 'qty' => '5', 'cost' => $cost]];
