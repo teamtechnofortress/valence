@@ -9,8 +9,8 @@ use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
 use App\Services\Credits;
 use App\Services\Settings;
-use App\Support\Csv;
 use App\Support\Money;
+use App\Support\Xlsx;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -206,10 +206,10 @@ class CreditController extends Controller
                 return [
                     'total' => $sum($debts),
                     'cells' => [
-                        Csv::safe($customer->name),
+                        $customer->name,
                         Customer::TYPES[$customer->type],
                         $customer->code,
-                        Csv::safe($customer->phone), // +234… would otherwise be read as a sum
+                        (string) $customer->phone,
                         Money::toInput($sum($debts->reject->isStandalone())),
                         Money::toInput($sum($debts->filter->isStandalone())),
                         Money::toInput($sum($debts)),
@@ -219,15 +219,10 @@ class CreditController extends Controller
                 ];
             })->sortByDesc('total')->values();
 
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // so Excel reads names correctly
-            fputcsv($out, ['Name', 'Type', 'Customer ID', 'Phone', 'Owed on Sales', 'Other Debts', 'Total Owed', 'Overdue', 'Earliest Due Date'], escape: '');
-            foreach ($rows as $row) {
-                fputcsv($out, $row['cells'], escape: '');
-            }
-            fclose($out);
-        }, 'debtors-'.$today.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return Xlsx::download('debtors-'.$today.'.xlsx', [
+            ['Name', 'Type', 'Customer ID', 'Phone', 'Owed on Sales', 'Other Debts', 'Total Owed', 'Overdue', 'Earliest Due Date'],
+            ...$rows->map(fn ($row) => $row['cells'])->all(),
+        ]);
     }
 
     private function amount(Request $request, string $field): int

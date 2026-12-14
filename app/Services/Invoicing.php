@@ -49,7 +49,7 @@ class Invoicing
             if ($draft) {
                 $this->checkout->quote($user, $data['items'], $fields['discount_percent'], $fields['customer_id']); // refuse a draft that could never be issued
                 $invoice = $this->store($fields + ['draft_items' => $data['items'], 'draft_driver_id' => $this->driverFor($user, $data)]);
-                ActivityLogger::log('create', 'Invoices', "Saved draft {$invoice->number} for {$invoice->customer->name}", $user);
+                ActivityLogger::log('create', 'Invoices', "Saved draft {$invoice->number} for {$invoice->buyerName()}", $user);
 
                 return $invoice;
             }
@@ -61,7 +61,7 @@ class Invoicing
                     $invoice = $this->store($fields + ['sale_id' => $sale->id]);
                     $this->raise($user, $invoice);
                     $this->sendOut($user, $sale, $invoice, $driverId);
-                    ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->customer->name} for ".money($sale->total), $user);
+                    ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->buyerName()} for ".money($sale->total), $user);
                 });
 
             return $invoice ?? Invoice::where('client_token', $data['token'])->firstOrFail();
@@ -76,7 +76,7 @@ class Invoicing
         if (! $invoice->isDraft()) {
             return $invoice;
         }
-        $fields = $invoice->only('customer_id', 'order_channel', 'discount_percent') + ['due_date' => $invoice->due_date->toDateString()];
+        $fields = $invoice->only('customer_id', 'order_channel', 'discount_percent', 'buyer_name', 'buyer_phone', 'buyer_address') + ['due_date' => $invoice->due_date->toDateString()];
         $driverId = $invoice->draft_driver_id;
 
         $this->sell($user, $fields, $invoice->draft_items, 'inv-draft-'.$invoice->id, $code, function (Sale $sale) use ($user, $invoice, $driverId) {
@@ -93,7 +93,7 @@ class Invoicing
             $invoice->refresh();
             $this->raise($user, $invoice);
             $this->sendOut($user, $sale, $invoice, Driver::whereKey($driverId)->where('is_active', true)->value('id'));
-            ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->customer->name} for ".money($sale->total), $user);
+            ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->buyerName()} for ".money($sale->total), $user);
         });
 
         return $invoice->refresh();
@@ -214,29 +214,34 @@ class Invoicing
 
     private function sell(User $user, array $fields, array $items, string $token, ?string $code, \Closure $then): void
     {
+        // A one-time customer cannot owe anything (nothing is kept about them), so that invoice is paid in full.
+        $oneTime = empty($fields['customer_id']);
         $this->checkout->complete($user, [
             'token' => $token,
             'items' => $items,
             'customer_id' => $fields['customer_id'],
             'discount_type' => 'percent',
             'discount_value' => $fields['discount_percent'],
-            'method' => Checkout::CREDIT,
-            'amount_paid' => '0',
+            'method' => $oneTime ? 'Cash' : Checkout::CREDIT,
+            'amount_paid' => $oneTime ? '' : '0',
             'due_date' => $fields['due_date'],
-            'auth_code' => $code,
+            'auth_code' => $oneTime ? null : $code,
             'note' => 'Invoice',
         ], $then);
     }
 
     private function fields(User $user, array $data): array
     {
-        $customer = Customer::find($data['customer_id']) ?? $this->fail('customer_id', 'That customer was not found.');
+        $customer = empty($data['customer_id']) ? null : (Customer::find($data['customer_id']) ?? $this->fail('customer_id', 'That customer was not found.'));
         if ($data['due_date'] < $this->today($user->business_id)) {
             $this->fail('due_date', 'The due date cannot be in the past.');
         }
 
         return [
-            'customer_id' => $customer->id,
+            'customer_id' => $customer?->id,
+            'buyer_name' => $customer ? null : trim((string) ($data['buyer_name'] ?? '')),
+            'buyer_phone' => $customer ? null : (trim((string) ($data['buyer_phone'] ?? '')) ?: null),
+            'buyer_address' => $customer ? null : (trim((string) ($data['buyer_address'] ?? '')) ?: null),
             'order_channel' => $data['order_channel'],
             'discount_percent' => $data['discount_percent'] ?? null,
             'due_date' => $data['due_date'],

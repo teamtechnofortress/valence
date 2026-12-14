@@ -7,10 +7,10 @@ use App\Models\Batch;
 use App\Models\BulkPrice;
 use App\Models\Product;
 use App\Models\Purchase;
-use App\Models\RegisterEntry;
 use App\Models\PurchaseItem;
 use App\Models\PurchasePayment;
 use App\Models\PurchaseReturn;
+use App\Models\RegisterEntry;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Settings;
@@ -112,9 +112,46 @@ class PurchasesTest extends TestCase
         $this->assertSame(25000, (int) $this->malt->fresh()->cost);
         $this->assertSame(40000, $this->malt->fresh()->selling_price);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('NBC-881')->assertSee('₦6,000.00')->assertSee('₦8,500.00')->assertSee('₦64,500.00');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Share on WhatsApp')->assertSee('NBC-881')->assertSee('₦6,000.00')->assertSee('₦8,500.00')->assertSee('₦64,500.00');
         $this->get("/purchases/{$purchase->id}/print")->assertOk()->assertSee('Bottling Co')->assertSee($purchase->number);
         $this->get('/purchases')->assertOk()->assertSee($purchase->number)->assertSee('Unpaid');
+    }
+
+    public function test_quantity_received_sets_the_stock_and_a_promo_comes_off_each_unit(): void
+    {
+        // The invoice says 10 crates at ₦6,000 less ₦100 a crate promo; 9 arrived. Excise ₦50 a crate, VAT 7.5%.
+        $purchase = $this->purchase(['items' => [['what' => "{$this->malt->id}::{$this->crate->id}", 'qty' => '10', 'received' => '9',
+            'cost' => '6,000', 'promo' => '100', 'excise' => '50']]]);
+
+        $this->assertSame(12.0 + 216, $this->stock(), 'stock follows what arrived: 9 crates of 24');
+        $item = PurchaseItem::withoutGlobalScope('business')->where('purchase_id', $purchase->id)->firstOrFail();
+        $this->assertSame([9.0, 10.0, 10000, 5900000], [$item->received(), (float) $item->quantity, $item->promo, $item->line_total]);
+        $this->assertSame(5900000, $purchase->subtotal);
+
+        // Ours: 9 × ₦5,900 = ₦53,100 + excise ₦450 = ₦53,550, VAT ₦4,016.25. The supplier's: ₦59,000 + ₦500 = ₦59,500 + ₦4,462.50 = ₦63,962.50.
+        $ours = $purchase->load('items')->ourRecords();
+        $this->assertSame([9.0, 5355000, 401625, 5756625], [$ours['quantity'], $ours['subtotal'] + $ours['excise'], $ours['tax'], $ours['total']]);
+        $this->assertSame(6396250 - 5756625, $ours['refund']);
+
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Short by 1')->assertSee('Our Records')->assertSee('Refund expected from Supplier');
+
+        // Only what arrived can go back.
+        $this->sendBack($purchase, '10')->assertSessionHasErrors('qty');
+        $this->sendBack($purchase, '9')->assertSessionHasNoErrors();
+        $this->assertSame(12.0, $this->stock());
+    }
+
+    public function test_a_promo_cannot_be_more_than_the_price(): void
+    {
+        $this->send(['items' => [['what' => "{$this->malt->id}::{$this->crate->id}", 'qty' => '1', 'cost' => '6,000', 'promo' => '7,000']]])
+            ->assertSessionHasErrors('items');
+        $this->assertSame(0, Purchase::withoutGlobalScope('business')->count());
+    }
+
+    public function test_the_form_has_the_new_columns_and_no_batch_number(): void
+    {
+        $this->signedIn($this->owner)->get('/purchases/create')->assertSee('Qty Inv.')->assertSee('Qty Rcvd')->assertSee('Promo')
+            ->assertSee('Our Records')->assertDontSee('Batch number');
     }
 
     public function test_an_older_invoice_does_not_undo_a_newer_price(): void

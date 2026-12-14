@@ -63,12 +63,12 @@
 
 @can('customers.create')
 <div class="card" style="max-width:620px">
-  <h2>Import from CSV</h2>
+  <h2>Import from Excel</h2>
   <p class="muted">Only <b>Name</b> is required. A row whose phone (or, with no phone, name) is already on file is skipped. New group names are created.
     <a href="{{ route('customers.import.template') }}">Download the template</a>.</p>
   <form method="POST" action="{{ route('customers.import') }}" enctype="multipart/form-data">@csrf
-    <input type="file" name="file" accept=".csv,text/csv" required>
-    <div class="actions"><button class="btn">Import CSV</button></div>
+    <input type="file" name="file" accept=".xlsx,.csv" required>
+    <div class="actions"><button class="btn">Import Excel</button></div>
   </form>
 </div>
 @endcan

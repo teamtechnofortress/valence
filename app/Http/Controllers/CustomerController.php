@@ -11,6 +11,7 @@ use App\Rules\NigerianPhone;
 use App\Services\ActivityLogger;
 use App\Services\Crates;
 use App\Support\Csv;
+use App\Support\Xlsx;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,26 +134,22 @@ class CustomerController extends Controller
             : "{$customer->name} is unblocked.");
     }
 
-    // ---- CSV -----------------------------------------------------------------
+    // ---- Excel -----------------------------------------------------------------
 
     public function template()
     {
         $columns = array_merge(self::CSV_COLUMNS, CustomerField::orderBy('id')->pluck('label')->all());
 
-        return response()->streamDownload(function () use ($columns) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, array_map([Csv::class, 'safe'], $columns), escape: '');
-            fclose($out);
-        }, 'customers-template.csv', ['Content-Type' => 'text/csv']);
+        return Xlsx::download('customers-template.xlsx', [$columns]);
     }
 
     public function import(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120']]);
 
         [$header, $records] = Csv::read($request->file('file')->getRealPath());
         if (! in_array('name', $header, true) || $records === []) {
-            return back()->withErrors(['file' => 'The CSV needs a “Name” column and at least one row. Download the template and try again.']);
+            return back()->withErrors(['file' => 'The file needs a “Name” column and at least one row. Download the template and try again.']);
         }
 
         $fields = CustomerField::orderBy('id')->get();
@@ -217,7 +214,7 @@ class CustomerController extends Controller
             }
         });
 
-        ActivityLogger::log('create', 'Customers', "Imported {$added} customer(s) from CSV, skipped {$skipped} already on file");
+        ActivityLogger::log('create', 'Customers', "Imported {$added} customer(s) from Excel, skipped {$skipped} already on file");
 
         return redirect()->route('customers.index')
             ->with('success', "Imported {$added} customer(s).".($skipped ? " Skipped {$skipped} already on file." : ''));

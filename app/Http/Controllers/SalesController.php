@@ -15,13 +15,14 @@ use App\Services\Settings;
 use App\Support\Csv;
 use App\Support\Money;
 use App\Support\Quantity;
+use App\Support\Xlsx;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Sales History — /sales (spec Section 8): Overview, Refunded History, detail, refunds, CSV. */
+/** Sales History — /sales (spec Section 8): Overview, Refunded History, detail, refunds, Excel. */
 class SalesController extends Controller
 {
     private const CSV_COLUMNS = ['Sale Number', 'Date', 'Time', 'Customer', 'Staff', 'Item', 'SKU', 'Quantity',
@@ -139,12 +140,12 @@ class SalesController extends Controller
                     $sale->number,
                     fmt_date($sale->sold_at),
                     $sale->sold_at->copy()->setTimezone($zone)->format('H:i'),
-                    Csv::safe($sale->customer?->name ?? 'Walk-in Customer'),
-                    Csv::safe($sale->user->name),
-                    Csv::safe($item->name),
-                    Csv::safe($item->variant?->sku ?? $item->product?->sku),
+                    ($sale->customer?->name ?? 'Walk-in Customer'),
+                    ($sale->user->name),
+                    ($item->name),
+                    ($item->variant?->sku ?? $item->product?->sku),
                     $this->number($item->quantity),
-                    Csv::safe($item->bulk_unit),
+                    ($item->bulk_unit),
                     $item->units_per_bulk,
                     Money::toInput($item->unit_price),
                     Money::toInput($item->line_total),
@@ -152,27 +153,27 @@ class SalesController extends Controller
                     Money::toInput($sale->discount),
                     Money::toInput($sale->tax),
                     Money::toInput($sale->total),
-                    Csv::safe($sale->payments->map(fn ($p) => $p->method.':'.Money::toInput($p->amount))->implode('|')),
+                    ($sale->payments->map(fn ($p) => $p->method.':'.Money::toInput($p->amount))->implode('|')),
                     Money::toInput($sale->amount_paid),
                     $sale->status,
                     $refund ? fmt_date($refund->refunded_at) : '',
                     $refund ? Money::toInput($refund->amount) : '',
-                    Csv::safe($refund?->method),
-                    Csv::safe($refund?->reason),
-                    Csv::safe($refund?->user->name),
+                    ($refund?->method),
+                    ($refund?->reason),
+                    ($refund?->user->name),
                     Money::toInput($sale->returned_total),
                 ];
             }
         }
 
-        $name = ($tab === 'refunded' ? 'refunded-sales-' : 'sales-').Carbon::now($zone)->format('Y-m-d').'.csv';
+        $name = ($tab === 'refunded' ? 'refunded-sales-' : 'sales-').Carbon::now($zone)->format('Y-m-d').'.xlsx';
 
         return $this->download($name, [self::CSV_COLUMNS, ...$rows]);
     }
 
-    public function template(): StreamedResponse
+    public function template(): Response
     {
-        return $this->download('sales-import-template.csv', [
+        return $this->download('sales-import-template.xlsx', [
             ['Sale Number', 'Date', 'Time', 'Customer', 'Staff', 'Item', 'SKU', 'Quantity', 'Bulk Unit', 'Units Per', 'Unit Price', 'Discount', 'Tax', 'Total', 'Payments'],
             ['OLD-1001', '2026-01-15', '14:30', 'Walk-in Customer', 'Ada', 'Malt 33cl', '', '2', '', '1', '400', '0', '0', '800', 'Cash'],
             ['OLD-1002', '2026-01-16', '09:05', 'Mama Nkechi', 'Ada', 'Lager 60cl', '', '1', 'Crate', '24', '33000', '0', '0', '34000', 'Card:30000|Cash:4000'],
@@ -186,7 +187,7 @@ class SalesController extends Controller
         abort_unless($user->hasPermission('sales.edit') && $user->hasPermission('sales.backdate'), 403,
             'Importing past sales needs both the Edit Sales and Back-date Sales permissions.');
 
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:2048']]);
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:2048']]);
 
         [$header, $records] = Csv::read($request->file('file')->getRealPath());
         $result = $import->run($user, $header, $records);
@@ -319,15 +320,8 @@ class SalesController extends Controller
         return rtrim(rtrim($s, '0'), '.');
     }
 
-    private function download(string $name, array $rows): StreamedResponse
+    private function download(string $name, array $rows): Response
     {
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // so Excel reads names with accents correctly
-            foreach ($rows as $row) {
-                fputcsv($out, $row, escape: '');
-            }
-            fclose($out);
-        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return Xlsx::download($name, $rows);
     }
 }

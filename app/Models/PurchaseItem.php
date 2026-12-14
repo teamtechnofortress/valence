@@ -14,7 +14,7 @@ class PurchaseItem extends Model
 
     protected $casts = [
         'expiry_date' => 'date', 'unit_cost' => 'integer', 'selling_price' => 'integer', 'line_total' => 'integer',
-        'quantity' => 'decimal:3', 'base_units' => 'decimal:3', 'returned_quantity' => 'decimal:3', 'units_per_bulk' => 'integer',
+        'quantity' => 'decimal:3', 'received_quantity' => 'decimal:3', 'promo' => 'integer', 'base_units' => 'decimal:3', 'returned_quantity' => 'decimal:3', 'units_per_bulk' => 'integer',
     ];
 
     public function purchase(): BelongsTo
@@ -36,6 +36,24 @@ class PurchaseItem extends Model
     public function unitLabel(): string
     {
         return $this->unit.($this->units_per_bulk > 1 ? " of {$this->units_per_bulk}" : '');
+    }
+
+    /** What really arrived; the invoice quantity when nothing different was entered. */
+    public function received(): float
+    {
+        return (float) ($this->received_quantity ?? $this->quantity);
+    }
+
+    /** What the goods that really arrived are worth at the invoice price less any promo, in kobo. */
+    public function valueReceived(): int
+    {
+        return intdiv(($this->unit_cost - $this->promo) * (int) round($this->received() * 1000) + 500, 1000);
+    }
+
+    /** Excise on the goods that really arrived. */
+    public function exciseReceived(): int
+    {
+        return intdiv((int) $this->excise_each * (int) round($this->received() * 1000) + 500, 1000);
     }
 
     /** Excise on the whole line, in kobo. */

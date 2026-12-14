@@ -38,7 +38,7 @@
       <tr>
         <td><a href="{{ route('invoices.show', $invoice) }}"><b>{{ $invoice->number }}</b></a></td>
         <td>{{ fmt_date($invoice->invoice_date->toDateString().' 12:00') }}</td>
-        <td>{{ $invoice->customer->name }}</td>
+        <td>{{ $invoice->buyerName() }}</td>
         <td class="right">{{ $invoice->sale ? money($invoice->sale->netTotal()) : '—' }}</td>
         <td class="right">{{ $invoice->sale ? money($invoice->sale->credit?->outstanding() ?? 0) : '—' }}</td>
         <td>{{ fmt_date($invoice->due_date->toDateString().' 12:00') }}</td>

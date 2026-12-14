@@ -79,7 +79,7 @@ class InvoiceController extends Controller
         $today = $this->invoicing->today($request->user()->business_id);
 
         // The client's customers pay when the drinks arrive, so an invoice falls due the same day unless changed.
-        $invoice = new Invoice(['order_channel' => 'Phone', 'due_date' => $today, 'terms' => 'Payment on delivery']);
+        $invoice = new Invoice(['order_channel' => 'Phone', 'due_date' => $today]);
 
         return view('invoices.form', $this->formData($request, $invoice, $today) + ['needsCode' => $codes->required($request->user(), 'credit_sale')]);
     }
@@ -250,7 +250,10 @@ class InvoiceController extends Controller
             'pay_to' => ['nullable', Rule::in(config('wholesale.invoice_accounts'))],
         ] + ($full ? [
             'token' => [$editing ? 'nullable' : 'required', 'string', 'max:40'],
-            'customer_id' => ['required', 'integer'],
+            'customer_id' => ['required', 'regex:/^(\d+|new)$/'],
+            'buyer_name' => ['nullable', 'required_if:customer_id,new', 'string', 'max:120'],
+            'buyer_phone' => ['nullable', 'string', 'max:40'],
+            'buyer_address' => ['nullable', 'string', 'max:500'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'terms' => ['nullable', 'string', 'max:500'],
             'auth_code' => ['nullable', 'string', 'max:10'],
@@ -259,7 +262,7 @@ class InvoiceController extends Controller
             'items' => ['required', 'array', 'max:200'],
             'items.*.what' => ['nullable', 'regex:/^(product|service):\d+:\d*:\d*$/'],
             'items.*.qty' => ['nullable'],
-        ] : []), ['customer_id.required' => 'Choose the customer.']);
+        ] : []), ['customer_id.required' => 'Choose the customer.', 'buyer_name.required_if' => 'Enter the new customer\'s name.']);
 
         if ($full) {
             $items = [];
@@ -274,6 +277,9 @@ class InvoiceController extends Controller
                 throw ValidationException::withMessages(['items' => 'Add at least one item.']);
             }
             $v['items'] = $items;
+            if ($v['customer_id'] === 'new') {
+                $v['customer_id'] = null; // a one-time customer, kept only on the invoice
+            }
         }
 
         return $v + ['notes' => null, 'delivery_address' => null, 'terms' => null, 'auth_code' => null, 'token' => ''];

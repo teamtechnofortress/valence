@@ -73,14 +73,25 @@ class SalesHistoryTest extends TestCase
         return (float) Product::withoutGlobalScope('business')->withTrashed()->find(($product ?? $this->malt)->id)->stock;
     }
 
+    private function excelImport(User $user, string $bytes): TestResponse
+    {
+        return $this->signedIn($user)->from('/sales')->post('/sales/import', ['file' => UploadedFile::fake()->createWithContent('sales.xlsx', $bytes)]);
+    }
+
     private function csvImport(User $user, string $csv): TestResponse
     {
         return $this->signedIn($user)->from('/sales')->post('/sales/import', ['file' => UploadedFile::fake()->createWithContent('sales.csv', $csv)]);
     }
 
+    /** The download's text, one line per row. */
     private function export(User $user, string $query = ''): string
     {
-        return $this->signedIn($user)->get('/sales/export'.$query)->assertOk()->streamedContent();
+        return $this->sheetText($this->exportFile($user, $query));
+    }
+
+    private function exportFile(User $user, string $query = ''): string
+    {
+        return $this->signedIn($user)->get('/sales/export'.$query)->assertOk()->getContent();
     }
 
     // ---- Refunds -------------------------------------------------------------
@@ -112,7 +123,7 @@ class SalesHistoryTest extends TestCase
         $this->get('/sales?tab=refunded')->assertSee($sale->number)->assertSee('Customer cancelled')->assertSee('₦19,565.00');
         $this->get('/sales')->assertSee('Refunded');
         $this->get("/sales/{$sale->id}")->assertSee('Money returned')->assertDontSee('Process Refund');
-        $this->get("/sales/{$sale->id}/receipt")->assertSee('REFUNDED');
+        $this->get("/sales/{$sale->id}/receipt")->assertSee('REFUNDED')->assertSee('Share on WhatsApp');
 
         $log = ActivityLog::where('module', 'Sales')->where('action', 'refund')->firstOrFail();
         $this->assertStringContainsString($sale->number, $log->description);
@@ -338,10 +349,10 @@ class SalesHistoryTest extends TestCase
         $this->refund($this->owner, $card, ['method' => 'UBA']);
 
         $csv = $this->export($this->owner);
-        $this->assertStringContainsString('"Sale Number",Date,Time,Customer', $csv);
+        $this->assertStringContainsString('Sale Number,Date,Time,Customer', $csv);
         $this->assertStringContainsString($sale->number, $csv);
         $this->assertStringContainsString('Cash:430.00', $csv);
-        $this->assertStringContainsString("\"'=HYPERLINK(\"\"x\"\")\"", $csv);
+        $this->assertStringContainsString('=HYPERLINK("x")', $csv); // text in the file, never run as a formula
         $this->assertStringContainsString(fmt_date($sale->sold_at), $csv);
 
         $refunded = $this->export($this->owner, '?tab=refunded');
@@ -360,14 +371,14 @@ class SalesHistoryTest extends TestCase
             'payments' => [['method' => 'UBA', 'amount' => '9000'], ['method' => 'Cash', 'amount' => '997.50']],
             'customer_id' => $this->customer()->id,
         ]);
-        $csv = $this->export($this->owner);
+        $file = $this->exportFile($this->owner);
 
         // The same business already has it.
-        $this->csvImport($this->owner, $csv)->assertSessionHasErrors('file');
+        $this->excelImport($this->owner, $file)->assertSessionHasErrors('file');
         $this->assertSame(1, Sale::count());
 
         $other = $this->registerBusiness();
-        $this->csvImport($other, $csv)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->excelImport($other, $file)->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $copy = Sale::withoutGlobalScope('business')->where('business_id', $other->business_id)->firstOrFail();
         $this->assertSame(['import', 999750, 69750, 'paid'], [$copy->source, $copy->total, $copy->tax, $copy->payment_status]);

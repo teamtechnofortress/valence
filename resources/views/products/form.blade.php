@@ -9,7 +9,7 @@
 <div class="tabs" role="tablist">
   <button class="tab active" data-tab="single" type="button">Single Add</button>
   <button class="tab" data-tab="bulk" type="button">Bulk Add</button>
-  <button class="tab" data-tab="csv" type="button">Import CSV</button>
+  <button class="tab" data-tab="csv" type="button">Import Excel</button>
 </div>
 @endunless
 
@@ -168,12 +168,12 @@
 {{-- ============================ IMPORT CSV ============================ --}}
 <div class="tab-panel" id="panel-csv">
 <div class="card" style="max-width:720px">
-  <p>Upload a CSV to add many products at once. <b>Rows sharing a Product Name merge into one product</b>, with the Color and Size columns becoming variant axes. The Images column accepts direct image URLs.</p>
-  <p><a class="btn sm" href="{{ route('products.import.template') }}">⬇ Download CSV Template</a></p>
+  <p>Upload an Excel file to add many products at once. <b>Rows sharing a Product Name merge into one product</b>, with the Color and Size columns becoming variant axes. The Images column accepts direct image URLs.</p>
+  <p><a class="btn sm" href="{{ route('products.import.template') }}">⬇ Download Excel Template</a></p>
   <form method="POST" action="{{ route('products.import') }}" enctype="multipart/form-data">@csrf
     <label class="dropzone" id="dropzone" for="file">
-      <b>Drag and drop your CSV here</b><span class="muted small">or choose a file</span>
-      <input type="file" id="file" name="file" accept=".csv,text/csv" required>
+      <b>Drag and drop your Excel file here</b><span class="muted small">or choose a file</span>
+      <input type="file" id="file" name="file" accept=".xlsx,.csv" required>
     </label>
     <div class="help">Columns: {{ implode(', ', \App\Http\Controllers\ProductController::csvColumns()) }}.</div>
     <div class="actions"><button class="btn primary">Import products</button></div>
@@ -193,7 +193,7 @@
       document.getElementById('panel-' + t.dataset.tab).classList.add('active');
     });
   });
-  // CSV drag and drop
+  // Excel drag and drop
   var zone = document.getElementById('dropzone');
   if (zone) {
     ['dragenter', 'dragover'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.add('over'); }));

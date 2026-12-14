@@ -1,5 +1,7 @@
 package com.technofortress.valence
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -39,6 +42,7 @@ fun SlipScreen(api: Api, printer: Printer, path: String, message: String = "", s
     var refunding by remember { mutableStateOf(false) }
     var printing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     BackHandler(onBack = close)
     LaunchedEffect(path, attempt) {
@@ -79,6 +83,15 @@ fun SlipScreen(api: Api, printer: Printer, path: String, message: String = "", s
                 }
             }) { Text(if (printing) "Printing…" else "Print") }
             if (saleId != null && loaded.optBoolean("can_refund")) OutlinedButton(onClick = { refunding = true }) { Text("Refund") }
+        }
+        val shareUrl = loaded.text("share_url")
+        if (shareUrl.isNotBlank()) {
+            OutlinedButton(onClick = {
+                error = null
+                // Opens WhatsApp with the message written; the user still presses send.
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(shareUrl))) }
+                    .onFailure { error = "This phone has nothing that can open WhatsApp." }
+            }) { Text("Share on WhatsApp") }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
             Image(picture.asImageBitmap(), contentDescription = loaded.text("title"), Modifier.widthIn(max = 420.dp).fillMaxWidth(), contentScale = ContentScale.FillWidth)

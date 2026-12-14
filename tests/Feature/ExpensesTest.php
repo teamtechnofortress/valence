@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\ActivityLog;
 use App\Models\Expense;
+use App\Models\RegisterEntry;
 use App\Models\User;
 use App\Services\Expenses;
 use App\Support\BusinessContext;
+use App\Support\Xlsx;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -89,7 +91,7 @@ class ExpensesTest extends TestCase
 
     public function test_cash_spent_today_comes_out_of_the_register(): void
     {
-        $drawer = fn () => (int) \App\Models\RegisterEntry::withoutGlobalScope('business')->whereNotNull('expense_id')->sum('amount');
+        $drawer = fn () => (int) RegisterEntry::withoutGlobalScope('business')->whereNotNull('expense_id')->sum('amount');
 
         $this->add(['method' => 'Barter'])->assertSessionHasErrors('method');
         $this->add(['expense_date' => '2026-12-01'])->assertSessionHasNoErrors(); // history
@@ -128,6 +130,20 @@ class ExpensesTest extends TestCase
         $this->assertSame(['create', 'delete', 'update'], ActivityLog::withoutGlobalScope('business')->where('module', 'Expenses')->orderBy('action')->pluck('action')->all());
     }
 
+    public function test_an_excel_file_imports_with_dates_as_typed_in_excel(): void
+    {
+        // Excel keeps a typed date as a day number: 46361 is 5 December 2026.
+        $bytes = Xlsx::build(['Sheet1' => [
+            [['Date'], ['Category'], ['Amount'], ['Note']],
+            [[46361], ['Delivery'], [700], ['Van fuel']],
+        ]]);
+
+        $this->post('/expenses/import', ['file' => UploadedFile::fake()->createWithContent('expenses.xlsx', $bytes)])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Imported 1 expense(s).');
+        $this->assertSame(['Delivery' => 70000], $this->byCategory());
+        $this->assertSame('2026-12-05', $this->expenses()->first()->expense_date->toDateString());
+    }
+
     public function test_csv_import_is_all_or_nothing_and_does_not_double_up(): void
     {
         $good = "Date,Category,Amount,Note,Reference\n01/12/2026,utilities,\"12,500\",NEPA bill,U-9\n2026-12-02,Salaries,80000,,\n";
@@ -144,7 +160,7 @@ class ExpensesTest extends TestCase
         // Two identical rows in a new file are two expenses.
         $this->upload("Date,Category,Amount\n05/12/2026,Delivery,700\n05/12/2026,Delivery,700\n")->assertSessionHas('success', 'Imported 2 expense(s).');
         $this->assertSame(4, $this->expenses()->count());
-        $this->assertStringContainsString('Date,Category,Amount,"Paid by",Note,Reference', $this->get('/expenses/import/template')->streamedContent());
+        $this->assertStringContainsString('Date,Category,Amount,Paid by,Note,Reference', $this->sheetText($this->get('/expenses/import/template')->assertOk()->getContent()));
     }
 
     public function test_only_roles_with_permission_and_only_their_own_business(): void

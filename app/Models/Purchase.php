@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToBusiness;
+use App\Support\TaxCalculator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,26 @@ class Purchase extends Model
     ];
 
     /** Above zero we owe the supplier; below zero they owe us. */
+    /**
+     * "Our Records": the same prices, excise and VAT as the supplier's invoice, on what really arrived.
+     * The refund expected is the supplier's total less ours.
+     *
+     * @return array{quantity: float, subtotal: int, excise: int, tax: int, total: int, refund: int}
+     */
+    public function ourRecords(): array
+    {
+        $items = $this->items;
+        $subtotal = (int) $items->sum(fn ($i) => $i->valueReceived());
+        $excise = (int) $items->sum(fn ($i) => $i->exciseReceived());
+        $sum = TaxCalculator::compute($subtotal + $excise, (string) $this->tax_rate, 'exclusive');
+
+        return [
+            'quantity' => round($items->sum(fn ($i) => $i->received()), 3),
+            'subtotal' => $subtotal, 'excise' => $excise, 'tax' => $sum['tax'], 'total' => $sum['total'],
+            'refund' => max(0, (int) $this->total - $sum['total']),
+        ];
+    }
+
     public function balance(): int
     {
         return $this->total - $this->returned_total - $this->amount_paid;

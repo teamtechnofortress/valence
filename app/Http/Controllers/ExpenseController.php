@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Services\Checkout;
 use App\Services\Expenses;
 use App\Support\Csv;
+use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
@@ -82,16 +83,12 @@ class ExpenseController extends Controller
 
     public function template()
     {
-        return response()->streamDownload(function () {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, Expenses::COLUMNS, escape: '');
-            fclose($out);
-        }, 'expenses-template.csv', ['Content-Type' => 'text/csv']);
+        return Xlsx::download('expenses-template.xlsx', [Expenses::COLUMNS]);
     }
 
     public function import(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120']]);
         [$header, $records] = Csv::read($request->file('file')->getRealPath());
         $result = $this->expenses->import($request->user(), $header, $records);
         if ($result['problems']) {

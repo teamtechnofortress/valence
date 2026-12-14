@@ -6,13 +6,17 @@
   $day = fn ($d) => $d ? fmt_date($d->toDateString().' 12:00') : '—';
   $user = auth()->user();
   $balance = $purchase->balance();
-  $canReturn = $user->hasPermission('purchases.edit') && $purchase->items->contains(fn ($i) => (float) $i->returned_quantity < (float) $i->quantity);
+  $canReturn = $user->hasPermission('purchases.edit') && $purchase->items->contains(fn ($i) => (float) $i->returned_quantity < min((float) $i->quantity, $i->received()));
+  $share = "{$purchase->supplier->name}\nPurchase {$purchase->number}".($purchase->invoice_no ? " · Invoice {$purchase->invoice_no}" : '')."\n"
+      .$purchase->items->map(fn ($i) => (float) $i->quantity.' × '.$i->name.' ('.$i->unitLabel().') — '.money($i->line_total))->implode("\n")
+      ."\nTotal: ".money($purchase->total)."\nBalance due: ".money(abs($balance))."\nDate: ".$day($purchase->purchase_date);
 @endphp
 <div class="page-head">
   <h1>{{ $purchase->number }} <span class="badge {{ $tone }}">{{ $word }}</span></h1>
   <div class="head-actions">
     <a class="btn" href="{{ route('purchases.index') }}">Back</a>
     <a class="btn" href="{{ route('purchases.print', $purchase) }}" target="_blank">View Invoice / PDF</a>
+    @include('partials.share', ['title' => 'Purchase '.$purchase->number, 'text' => $share, 'phone' => $purchase->supplier->phone])
     @if($user->hasPermission('purchases.edit'))<a class="btn" href="{{ route('purchases.edit', $purchase) }}">Edit Purchase</a>@endif
     @if($canReturn)<a class="btn" href="{{ route('purchases.return', $purchase) }}">Return to Supplier</a>@endif
   </div>

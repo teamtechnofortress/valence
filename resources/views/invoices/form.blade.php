@@ -14,9 +14,17 @@
     <input type="hidden" name="token" value="{{ old('token', $token) }}">
     <label for="customer_id">Customer <span class="req">*</span></label>
     <select id="customer_id" name="customer_id" required><option value="">Choose the customer</option>
+      <option value="new" @selected(old('customer_id', $invoice->exists && $invoice->isOneTime() ? 'new' : null) === 'new')>+ Add a new customer (this invoice only)</option>
       @foreach($customers as $c)<option value="{{ $c->id }}" data-address="{{ $c->address }}" @selected(old('customer_id', $invoice->customer_id) == $c->id)>{{ $c->name }}{{ $c->phone ? ' · '.$c->phone : '' }}{{ $c->isBlocked() ? ' (blocked)' : '' }}</option>@endforeach
     </select>
-    @if($customers->isEmpty())<p class="help">Add the person under <a href="{{ route('customers.create') }}">Customers</a> first.</p>@endif
+    <div id="one-time" hidden>
+      <p class="help">These details are used on this invoice only. They are not saved as a customer, and because nothing can be owed, the invoice is recorded as paid in full by Cash.</p>
+      <div class="grid-2">
+        <div><label for="buyer_name">Name <span class="req">*</span></label><input type="text" id="buyer_name" name="buyer_name" maxlength="120" value="{{ old('buyer_name', $invoice->buyer_name) }}"></div>
+        <div><label for="buyer_phone">Phone number</label><input type="text" id="buyer_phone" name="buyer_phone" maxlength="40" value="{{ old('buyer_phone', $invoice->buyer_phone) }}"></div>
+      </div>
+      <label for="buyer_address">Address</label><input type="text" id="buyer_address" name="buyer_address" maxlength="500" value="{{ old('buyer_address', $invoice->buyer_address) }}">
+    </div>
 
     <h3 class="form-section">Items</h3>
     <div id="rows">
@@ -125,9 +133,16 @@
   document.getElementById('discount_percent').addEventListener('input', totals);
   rows.addEventListener('change', totals);
   // Offer the customer's own address; the box can be cleared for a collection.
-  document.getElementById('customer_id').addEventListener('change', function () {
-    document.getElementById('delivery_address').value = this.selectedOptions[0].dataset.address || '';
+  var customer = document.getElementById('customer_id'), oneTime = document.getElementById('one-time');
+  function showOneTime() { oneTime.hidden = customer.value !== 'new'; }
+  customer.addEventListener('change', function () {
+    showOneTime();
+    document.getElementById('delivery_address').value = this.value === 'new' ? document.getElementById('buyer_address').value : (this.selectedOptions[0].dataset.address || '');
   });
+  document.getElementById('buyer_address').addEventListener('input', function () {
+    if (customer.value === 'new') document.getElementById('delivery_address').value = this.value;
+  });
+  showOneTime();
   totals();
 })();
 </script>

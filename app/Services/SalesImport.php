@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Brings past sales in from CSV, one row per item line; rows sharing a Sale Number are one sale.
+ * Brings past sales in from Excel, one row per item line; rows sharing a Sale Number are one sale.
  * These are records only: they move no stock and write no register or credit entries.
  * The whole file is checked first, and nothing is saved if any row is wrong.
  */
@@ -35,10 +35,10 @@ class SalesImport
     {
         $this->problems = [];
         if ($missing = array_diff(self::REQUIRED, $header)) {
-            return ['count' => 0, 'problems' => ['The CSV is missing these columns: '.Str::title(implode(', ', $missing)).'.']];
+            return ['count' => 0, 'problems' => ['The file is missing these columns: '.Str::title(implode(', ', $missing)).'.']];
         }
         if ($records === []) {
-            return ['count' => 0, 'problems' => ['The CSV had no readable rows.']];
+            return ['count' => 0, 'problems' => ['The file had no readable rows.']];
         }
 
         $groups = [];
@@ -67,7 +67,7 @@ class SalesImport
             }
         });
 
-        ActivityLogger::log('create', 'Sales', 'Imported '.count($sales).' historical sale(s) from CSV', $user);
+        ActivityLogger::log('create', 'Sales', 'Imported '.count($sales).' historical sale(s) from Excel', $user);
 
         return ['count' => count($sales), 'problems' => []];
     }
@@ -294,7 +294,7 @@ class SalesImport
             'amount_paid' => $data['total'],
             'amount_tendered' => $data['total'],
             'payment_status' => 'paid',
-            'note' => 'Imported from CSV. Original number: '.$data['ref'].($data['staff'] !== '' ? '. Original staff: '.$data['staff'] : ''),
+            'note' => 'Imported from Excel. Original number: '.$data['ref'].($data['staff'] !== '' ? '. Original staff: '.$data['staff'] : ''),
         ]);
         // A separate series, so an imported number can never collide with one the till will issue.
         $sale->update(['number' => 'SALE-IMP-'.str_pad((string) $sale->id, 6, '0', STR_PAD_LEFT)]);

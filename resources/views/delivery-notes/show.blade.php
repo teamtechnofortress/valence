@@ -4,7 +4,7 @@
 @php
   $user = auth()->user();
   $stopped = $invoice->sale->status !== 'completed';
-  $share = "{$business->name}\nDelivery note {$note->number}\nLPO: {$invoice->number}\n{$invoice->customer->name}\n"
+  $share = "{$business->name}\nDelivery note {$note->number}\nLPO: {$invoice->number}\n{$invoice->buyerName()}\n"
       .$invoice->sale->items->map(fn ($i) => (float) $i->quantity.' × '.$i->name.($i->bulk_unit ? " ({$i->bulk_unit})" : ''))->implode("\n")
       ."\nDeliver to: ".($note->delivery_address ?: 'Collected at the warehouse')
       .($invoice->sale->delivery?->driverName() ? "\nDriver: ".$invoice->sale->delivery->driverName().($invoice->sale->delivery->vehicleName() ? ' — '.$invoice->sale->delivery->vehicleName() : '') : '');
@@ -14,18 +14,18 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('invoices.show', $invoice) }}">Back to invoice</a>
     <a class="btn" href="{{ route('delivery-notes.print', $note) }}" target="_blank">Print / PDF</a>
-    @include('partials.share', ['title' => 'Delivery note '.$note->number, 'text' => $share, 'phone' => $invoice->customer->phone])
+    @include('partials.share', ['title' => 'Delivery note '.$note->number, 'text' => $share, 'phone' => $invoice->buyerPhone()])
   </div>
 </div>
 @if($stopped)<div class="banner error">The invoice is {{ $invoice->sale->status }}. Do not deliver on this note.</div>@endif
 
 <div class="card"><table><tbody>
   @include('delivery-notes._details')
-  <tr><td class="muted">{{ \App\Models\Customer::TYPES[$invoice->customer->type] }}</td><td>{{ $invoice->customer->name }}{{ $invoice->customer->phone ? ' · '.$invoice->customer->phone : '' }}</td></tr>
+  <tr><td class="muted">{{ $invoice->isOneTime() ? 'One-time customer' : \App\Models\Customer::TYPES[$invoice->customer->type] }}</td><td>{{ $invoice->buyerName() }}{{ $invoice->buyerPhone() ? ' · '.$invoice->buyerPhone() : '' }}</td></tr>
 </tbody></table></div>
 
 <div class="card table-scroll"><h2>Items</h2>@include('delivery-notes._items')
-  @include('crates._owed', ['customerId' => $invoice->customer_id])</div>
+  @if($invoice->customer_id)@include('crates._owed', ['customerId' => $invoice->customer_id])@endif</div>
 
 @if($user->hasPermission('invoices.edit'))
 <form class="card" style="max-width:620px" method="POST" action="{{ route('delivery-notes.update', $note) }}">@csrf @method('PUT')

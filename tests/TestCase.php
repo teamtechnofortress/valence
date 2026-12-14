@@ -6,7 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\BusinessProvisioner;
 use App\Services\Settings;
-use App\Support\BusinessContext;
+use App\Support\Xlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -72,5 +72,17 @@ abstract class TestCase extends BaseTestCase
     protected function signedIn(User $user)
     {
         return $this->actingAs($user);
+    }
+
+    /** The first sheet of a downloaded .xlsx as plain text: one line per row, cells joined by commas. */
+    protected function sheetText(string $bytes): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sheet');
+        file_put_contents($file, $bytes);
+        $rows = Xlsx::read($file);
+        unlink($file);
+        ksort($rows);
+
+        return implode("\n", array_map(fn ($cells) => implode(',', $cells), $rows))."\n";
     }
 }

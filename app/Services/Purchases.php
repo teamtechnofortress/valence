@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Purchases (spec Section 10). Recording one puts stock on the shelf and creates what is owed;
  * sending goods back takes the stock off again and takes their value off what is owed.
- * What was paid becomes the product's cost; selling prices are not changed here.
+ * What was paid becomes the product's cost, and the selling price follows it.
  * Cash comes out of the cash register only when the person recording it says it did.
  */
 class Purchases
@@ -59,7 +59,7 @@ class Purchases
         $this->checkInvoiceNo($supplier->id, $data['invoice_no']);
 
         // Excise is only on a purchase recorded here: orders and warehouse supplies share line() but have no such column.
-        $lines = array_map(fn ($item) => $this->line($user, $item) + ['excise_each' => $this->excise($item)], array_values($data['items']));
+        $lines = array_map(fn ($item) => $this->arrival($user, $this->line($user, $item), $item) + ['excise_each' => $this->excise($item)], array_values($data['items']));
         $sum = $this->totals($lines, $data['tax_rate'] ?? null);
 
         $paid = match ($data['payment']) {
@@ -109,8 +109,9 @@ class Purchases
     }
 
     /**
-     * What was paid is what the drink costs now. The selling price is left alone, and an old
-     * invoice entered late does not undo the price of a newer one.
+     * What was paid is what the drink costs now, and the selling price follows it (the client's rule:
+     * selling price = cost price; it can still be edited afterwards). An old invoice entered late
+     * does not undo the price of a newer one.
      */
     private function takeCost(User $user, Purchase $purchase, array $line): void
     {
@@ -129,9 +130,38 @@ class Purchases
         if ($old === $cost) {
             return;
         }
-        $row->update(['cost' => $cost]);
+        $row->update(['cost' => $cost, 'selling_price' => $cost]);
         ActivityLogger::log('price change', 'Purchases', "{$purchase->number}: cost of {$line['name']} changed from "
             .Money::format($old).' to '.Money::format($cost)." per {$product->unit}", $user);
+    }
+
+    /**
+     * Two things the supplier's invoice does not say: how many really arrived (stock and batches follow that,
+     * the bill stays on the invoice quantity) and any promo, the discount the supplier gave off each unit's price.
+     */
+    private function arrival(User $user, array $line, array $item): array
+    {
+        $received = Quantity::normalize((string) ($item['received'] ?? ''));
+        if ($received !== null && $received !== '') {
+            if (! preg_match('/^\d{1,7}(\.\d{1,3})?$/', $received)) {
+                $this->fail('items', "Quantity received for {$line['name']} must be a number.");
+            }
+            if ($this->milli($received) % 1000 !== 0 && ! $this->settings->get($user->business_id, 'decimal_quantity')) {
+                $this->fail('items', 'Decimal quantities are switched off in Settings.');
+            }
+            $line['received_quantity'] = $received;
+            $line['base_units'] = number_format($this->milli($received) * $line['units_per_bulk'] / 1000, 3, '.', '');
+        }
+
+        $typed = trim((string) ($item['promo'] ?? ''));
+        $promo = $typed === '' ? 0 : (Money::fromInput($typed) ?? $this->fail('items', "The promo for {$line['name']} must be an amount in naira."));
+        if ($promo < 0 || $promo > $line['unit_cost']) {
+            $this->fail('items', "The promo for {$line['name']} cannot be more than its price.");
+        }
+        $line['promo'] = $promo;
+        $line['line_total'] = intdiv(($line['unit_cost'] - $promo) * $this->milli($line['quantity']) + 500, 1000);
+
+        return $line;
     }
 
     private function excise(array $item): int
@@ -266,7 +296,7 @@ class Purchases
 
                 // Value everything sent back so far as a share of the total, so tax follows it and all of it adds up exactly.
                 $items = $purchase->items()->get();
-                $all = $items->every(fn ($i) => $this->milli($i->returned_quantity) >= $this->milli($i->quantity));
+                $all = $items->every(fn ($i) => $this->milli($i->returned_quantity) >= min($this->milli($i->quantity), (int) round($i->received() * 1000)));
                 $gross = $items->sum(fn ($i) => (int) round(($i->line_total + $i->excise()) * ($this->milli($i->returned_quantity) / $this->milli($i->quantity))));
                 $base = $purchase->subtotal + $purchase->excise;
                 $after = $all || $base === 0 ? $purchase->total : (int) round($purchase->total * ($gross / $base));
@@ -384,6 +414,7 @@ class Purchases
             [$product, $variant, $tier] = explode(':', $row['what']);
             $items[] = ['product_id' => (int) $product, 'variant_id' => $variant ?: null, 'bulk_id' => $tier ?: null,
                 'qty' => (string) ($row['qty'] ?? ''), 'cost' => (string) ($row['cost'] ?? ''), 'excise' => (string) ($row['excise'] ?? ''),
+                'received' => (string) ($row['received'] ?? ''), 'promo' => (string) ($row['promo'] ?? ''),
                 'batch_no' => $row['batch_no'] ?? null, 'expiry_date' => $row['expiry_date'] ?? null];
         }
 
@@ -436,7 +467,7 @@ class Purchases
             if ($milli % 1000 !== 0 && ! $this->settings->get($user->business_id, 'decimal_quantity') && $this->milli($item->quantity) % 1000 === 0) {
                 $this->fail('qty', 'Decimal quantities are switched off in Settings.');
             }
-            $left = $this->milli($item->quantity) - $this->milli($item->returned_quantity);
+            $left = min($this->milli($item->quantity), (int) round($item->received() * 1000)) - $this->milli($item->returned_quantity);
             if ($milli > $left) {
                 $this->fail('qty', 'Only '.$this->number($left)." of {$item->name} can still be sent back.");
             }

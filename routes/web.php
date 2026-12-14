@@ -198,7 +198,7 @@ Route::middleware('auth')->group(function () {
 
         // Credit Sales & Debts (Section 8)
         Route::get('/credits', [CreditController::class, 'index'])->middleware('permission:credits.view')->name('credits.index');
-        Route::get('/credits/debtors.csv', [CreditController::class, 'debtors'])->middleware('permission:credits.view')->name('credits.debtors');
+        Route::get('/credits/debtors.xlsx', [CreditController::class, 'debtors'])->middleware('permission:credits.view')->name('credits.debtors');
         Route::get('/credits/debts/create', [CreditController::class, 'create'])->middleware('permission:credits.manage_payments,customers.pay_credit')->name('credits.debts.create');
         Route::post('/credits/debts', [CreditController::class, 'store'])->middleware('permission:credits.manage_payments,customers.pay_credit')->name('credits.debts.store');
         Route::post('/credits/authorization-code', [CreditController::class, 'sendCode'])->middleware(['permission:credits.manage_payments,customers.pay_credit', 'throttle:5,1'])->name('credits.code');
@@ -254,6 +254,7 @@ Route::middleware('auth')->group(function () {
         // Empty Crates (Section 14)
         Route::get('/crates', [CrateController::class, 'index'])->middleware('permission:crates.view')->name('crates.index');
         Route::get('/crates/return', [CrateController::class, 'create'])->middleware('permission:crates.manage')->name('crates.return');
+        Route::delete('/crates/entries/{entry}', [CrateController::class, 'destroy'])->whereNumber('entry')->name('crates.entries.destroy');
         Route::post('/crates/return', [CrateController::class, 'store'])->middleware('permission:crates.manage')->name('crates.return.store');
         Route::post('/settings-crates', [CrateTypeController::class, 'store'])->middleware('permission:settings.edit')->name('settings.crates.store');
         Route::put('/settings-crates/{type}', [CrateTypeController::class, 'update'])->middleware('permission:settings.edit')->whereNumber('type')->name('settings.crates.update');

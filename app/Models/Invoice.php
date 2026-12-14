@@ -21,6 +21,27 @@ class Invoice extends Model
 
     protected $casts = ['invoice_date' => 'date', 'due_date' => 'date', 'draft_items' => 'array'];
 
+    /** Typed in on this invoice only, not a saved customer. */
+    public function isOneTime(): bool
+    {
+        return $this->customer_id === null;
+    }
+
+    public function buyerName(): string
+    {
+        return $this->isOneTime() ? (string) $this->buyer_name : $this->customer->name;
+    }
+
+    public function buyerPhone(): ?string
+    {
+        return $this->isOneTime() ? $this->buyer_phone : $this->customer->phone;
+    }
+
+    public function buyerAddress(): ?string
+    {
+        return $this->isOneTime() ? $this->buyer_address : $this->customer->address;
+    }
+
     public function isDraft(): bool
     {
         return $this->sale_id === null;

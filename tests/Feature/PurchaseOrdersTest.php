@@ -121,7 +121,7 @@ class PurchaseOrdersTest extends TestCase
         $this->assertSame([12.0, 5.0], $this->stock());
         $this->assertSame(0, $this->purchases());
 
-        $this->get("/purchase-orders/{$order->id}")->assertOk()->assertSee('No stock has been added')->assertSee('₦66,650.00');
+        $this->get("/purchase-orders/{$order->id}")->assertOk()->assertSee('No stock has been added')->assertSee('₦66,650.00')->assertSee('Share on WhatsApp');
         $this->get("/purchase-orders/{$order->id}/print")->assertOk()->assertSee('Purchase Order')->assertSee('Bottling Co')->assertSee('15/12/2026');
         $this->get('/purchases')->assertOk()->assertSee('No purchases yet.');
     }
@@ -169,7 +169,7 @@ class PurchaseOrdersTest extends TestCase
         $this->receive($order, ['8', '0'], ['cost' => [$ids[0] => '6,240', $ids[1] => '900']])->assertSessionHasNoErrors();
 
         $malt = Product::withoutGlobalScope('business')->find($this->malt->id);
-        $this->assertSame([26000, 40000], [(int) $malt->cost, (int) $malt->selling_price]); // per bottle, from a crate of 24
+        $this->assertSame([26000, 26000], [(int) $malt->cost, (int) $malt->selling_price]); // per bottle, from a crate of 24
         $this->assertSame(10000, (int) Product::withoutGlobalScope('business')->find($this->water->id)->cost); // did not arrive
     }
 

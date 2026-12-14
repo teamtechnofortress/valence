@@ -86,7 +86,9 @@ class Slips
         }
         $this->closing($get('payment_instructions'), $get('receipt_footer'));
 
-        return $this->slip($sale->number, $get);
+        $message = $this->receiptMessage($sale, $user->business->name);
+
+        return $this->slip($sale->number, $get) + ['share_url' => self::whatsAppUrl($sale->customer?->phone, $message)];
     }
 
     /** @return array{title: string, paper: int, rows: list<array{kind: string, left: string, right: string}>} */
@@ -119,7 +121,46 @@ class Slips
         $this->add('total', 'TO PAY', money($quote['total']));
         $this->closing($get('payment_instructions'), 'Nothing is sold or set aside until this is paid for.');
 
-        return $this->slip($saved->code, $get);
+        $message = $this->docketMessage($saved, $quote, $user->business->name);
+
+        return $this->slip($saved->code, $get) + ['share_url' => self::whatsAppUrl($saved->customer?->phone, $message)];
+    }
+
+    /** The receipt as a WhatsApp message, the same from the website and the phone. */
+    public function receiptMessage(Sale $sale, string $businessName): string
+    {
+        $owes = $sale->credit && ! $sale->isRefunded() && $sale->status !== 'cancelled';
+
+        return "{$businessName}\nReceipt {$sale->number}\n".fmt_datetime($sale->sold_at)."\n"
+            .($sale->customer ? $sale->customer->name."\n" : '')
+            .$sale->items->map(fn ($item) => $this->messageLine($item->quantity, $item->name, $item->line_total))->implode("\n")
+            ."\nTotal: ".money($sale->total)
+            .($owes ? "\nBalance owed: ".money($sale->credit->outstanding()) : '')
+            ."\nThank you!";
+    }
+
+    /** @param  array{lines: array<int, array<string, mixed>>, total: int}  $quote */
+    public function docketMessage(SavedSale $saved, array $quote, string $businessName): string
+    {
+        return "{$businessName}\nDocket {$saved->code} — not a receipt\n"
+            .collect($quote['lines'])->map(fn ($line) => $this->messageLine($line['quantity'], $line['name'], $line['line_total']))->implode("\n")
+            ."\nTo pay: ".money($quote['total'])."\nNothing is sold or set aside until this is paid for.";
+    }
+
+    /** A wa.me link; WhatsApp wants the country code and digits only: 0803… becomes 234803…. */
+    public static function whatsAppUrl(?string $phone, string $message): string
+    {
+        $to = preg_replace('/\D+/', '', (string) $phone);
+        if (strlen($to) === 11 && $to[0] === '0') {
+            $to = '234'.substr($to, 1);
+        }
+
+        return "https://wa.me/{$to}?text=".rawurlencode($message);
+    }
+
+    private function messageLine(mixed $quantity, string $name, int $total): string
+    {
+        return $this->quantity($quantity).' × '.$name.' — '.money($total);
     }
 
     private function heading(User $user, \Closure $get): void

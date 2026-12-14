@@ -5,12 +5,16 @@
   [$tone, $word] = $order->badge();
   $day = fn ($d) => $d ? fmt_date($d->toDateString().' 12:00') : '—';
   $user = auth()->user();
+  $share = "{$order->toName()}\nPurchase order {$order->number}\n"
+      .$order->items->map(fn ($i) => (float) $i->quantity.' × '.$i->name.' ('.$i->unitLabel().') — '.money($i->line_total))->implode("\n")
+      ."\nTotal: ".money($order->total)."\nDate: ".$day($order->created_at);
 @endphp
 <div class="page-head">
   <h1>{{ $order->number }} <span class="badge {{ $tone }}">{{ $word }}</span></h1>
   <div class="head-actions">
     <a class="btn" href="{{ route('purchase-orders.index') }}">Back</a>
     <a class="btn" href="{{ route('purchase-orders.print', $order) }}" target="_blank">Print PDF</a>
+    @include('partials.share', ['title' => 'Purchase order '.$order->number, 'text' => $share, 'phone' => $order->supplier?->phone])
     @if($order->canBeSupplied() && $user->hasPermission('purchase_orders.edit'))<a class="btn primary" href="{{ route('supplies.create', $order) }}">Send from Warehouse</a>@endif
     @if($order->canBeReceived() && $user->hasPermission('purchase_orders.edit'))<a class="btn" href="{{ route('purchase-orders.edit', $order) }}">Edit</a>@endif
     @if($order->canBeReceived() && $user->hasPermission('purchase_orders.receive'))<a class="btn primary" href="{{ route('purchase-orders.receive', $order) }}">{{ $order->status === 'partial' ? 'Receive the rest' : 'Receive / Process into Purchase' }}</a>@endif

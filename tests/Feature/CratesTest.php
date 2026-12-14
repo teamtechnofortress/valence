@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -240,6 +241,25 @@ class CratesTest extends TestCase
         $this->assertSame(3, $this->owes());
     }
 
+    public function test_only_the_owner_can_delete_a_crate_return_and_never_one_tied_to_a_sale(): void
+    {
+        $this->sell('10');
+        $this->giveBack(['returned' => '6'])->assertSessionHasNoErrors();
+        $return = CrateEntry::withoutGlobalScope('business')->whereNull('sale_id')->firstOrFail();
+        $out = CrateEntry::withoutGlobalScope('business')->whereNotNull('sale_id')->firstOrFail();
+
+        $keeper = $this->addMember($this->owner, 'Store Keeper');
+        $this->signedIn($keeper)->delete("/crates/entries/{$return->id}")->assertForbidden();
+        $this->assertSame(4, $this->owes());
+
+        $this->signedIn($this->owner)->from("/customers/{$this->buyer->id}")->delete("/crates/entries/{$out->id}")->assertSessionHasErrors('entry');
+        $this->assertSame(4, $this->owes());
+
+        $this->delete("/crates/entries/{$return->id}")->assertSessionHas('success');
+        $this->assertSame(10, $this->owes());
+        $this->assertSame(1, ActivityLog::withoutGlobalScope('business')->where('module', 'Empty Crates')->where('action', 'delete')->count());
+    }
+
     public function test_roles_and_businesses_are_kept_apart(): void
     {
         $this->sell('5');
@@ -266,8 +286,8 @@ class CratesTest extends TestCase
     public function test_existing_store_keepers_get_crate_returns(): void
     {
         $role = $this->addMember($this->owner, 'Store Keeper')->role_id;
-        $has = fn () => \Illuminate\Support\Facades\DB::table('role_permissions')->where('role_id', $role)->where('permission', 'crates.manage')->exists();
-        \Illuminate\Support\Facades\DB::table('role_permissions')->where('role_id', $role)->where('permission', 'crates.manage')->delete();
+        $has = fn () => DB::table('role_permissions')->where('role_id', $role)->where('permission', 'crates.manage')->exists();
+        DB::table('role_permissions')->where('role_id', $role)->where('permission', 'crates.manage')->delete();
 
         (require database_path('migrations/2026_12_07_000500_give_store_keepers_crate_returns.php'))->up();
 

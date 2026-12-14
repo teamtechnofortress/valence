@@ -40,7 +40,7 @@ class CustomerFieldController extends Controller
     private function validated(Request $request, string $type, ?CustomerField $editing): array
     {
         $v = $request->validate([
-            // Labels double as CSV column names, so they may not repeat a built-in column.
+            // Labels double as Excel column names, so they may not repeat a built-in column.
             'label' => ['required', 'string', 'max:80', 'not_regex:/^\s*(name|type|phone|email|address|group|status)\s*$/i',
                 Rule::unique('customer_fields', 'label')->where('business_id', $request->user()->business_id)->ignore($editing?->id)],
             'options' => ['nullable', 'string', 'max:1000'],

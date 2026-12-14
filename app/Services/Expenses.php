@@ -102,7 +102,7 @@ class Expenses
     public function import(User $user, array $header, array $records): array
     {
         if (array_diff(['date', 'category', 'amount'], $header) || $records === []) {
-            return ['added' => 0, 'skipped' => 0, 'problems' => ['The CSV needs Date, Category and Amount columns and at least one row. Download the template and try again.']];
+            return ['added' => 0, 'skipped' => 0, 'problems' => ['The file needs Date, Category and Amount columns and at least one row. Download the template and try again.']];
         }
         $monthFirst = $this->settings->get($user->business_id, 'date_format') === 'MM/DD/YYYY';
         $today = $this->today($user->business_id);
@@ -158,7 +158,7 @@ class Expenses
                 $added++;
             }
         });
-        ActivityLogger::log('create', 'Expenses', "Imported {$added} expense(s) from CSV, skipped {$skipped} already on file", $user);
+        ActivityLogger::log('create', 'Expenses', "Imported {$added} expense(s) from Excel, skipped {$skipped} already on file", $user);
 
         return ['added' => $added, 'skipped' => $skipped, 'problems' => []];
     }

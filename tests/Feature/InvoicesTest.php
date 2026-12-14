@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\Settings;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -164,7 +165,7 @@ class InvoicesTest extends TestCase
 
         $this->pay($invoice, '10000');
         $this->assertSame('Pending', $this->wording($invoice));
-        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('₦8,275.00');
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('₦8,275.00')->assertSee('Share on WhatsApp')->assertSee('wa.me/2348031234567', false);
 
         $this->pay($invoice, '8275');
         $this->assertSame('Paid', $this->wording($invoice));
@@ -260,6 +261,21 @@ class InvoicesTest extends TestCase
         $this->assertSame([$paid->id], $list('min=500&max=1000'));
         $this->assertSame(['count' => 4, 'value' => 43000 + 86000 + self::TOTAL, 'pending' => 1, 'overdue' => 1, 'paid' => 1], $this->stats());
         $this->signedIn($this->owner)->get('/invoices?min=abc')->assertRedirect('/invoices');
+    }
+
+    public function test_the_print_does_not_repeat_the_business_name_as_the_store_name(): void
+    {
+        $invoice = $this->invoice();
+        $store = $this->owner->store();
+        $name = $this->owner->business->name;
+        $store->update(['name' => strtoupper($name)]); // the same name in capitals is not a second name
+
+        $page = $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()->getContent();
+        $this->assertSame(1, substr_count(mb_strtolower($page), mb_strtolower('<h1>'.$name.'</h1>')));
+        $this->assertSame(0, substr_count($page, '<div>'.strtoupper($name).'</div>'));
+
+        $store->update(['name' => 'Rumuokoro Branch']);
+        $this->get("/invoices/{$invoice->id}/print")->assertSee('<div>Rumuokoro Branch</div>', false);
     }
 
     public function test_print_shows_the_payment_instructions_and_totals(): void
@@ -410,7 +426,7 @@ class InvoicesTest extends TestCase
         $details = ['name' => 'Valence Drinks', 'type' => 'Wholesale', 'store_name' => 'Valence'];
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertDontSee('class="logo"', false);
 
-        $png = \Illuminate\Http\UploadedFile::fake()->image('logo.png', 200, 200);
+        $png = UploadedFile::fake()->image('logo.png', 200, 200);
         $this->signedIn($this->owner)->put('/settings/business', $details + ['logo' => $png])->assertSessionHasNoErrors();
         $url = $this->owner->business->fresh()->logoUrl();
         $this->assertNotNull($url);
@@ -418,7 +434,7 @@ class InvoicesTest extends TestCase
         $this->get('/settings/business')->assertSee($url);
 
         // Only a picture, and saving the page without a file keeps the logo.
-        $this->put('/settings/business', $details + ['logo' => \Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('logo');
+        $this->put('/settings/business', $details + ['logo' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('logo');
         $this->put('/settings/business', $details)->assertSessionHasNoErrors();
         $this->assertSame($url, $this->owner->business->fresh()->logoUrl());
 
@@ -434,5 +450,32 @@ class InvoicesTest extends TestCase
             ->assertSessionHasErrors('accounts.0.number');
         $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => [['name' => 'Valence', 'number' => '12345', 'bank' => 'Moniepoint']]])
             ->assertSessionHasErrors('accounts.0.number');
+    }
+
+    public function test_a_one_time_customer_is_kept_on_the_invoice_only_and_the_sale_is_paid_in_full(): void
+    {
+        $invoice = $this->invoice(['customer_id' => 'new', 'buyer_name' => 'Chief Okoro', 'buyer_phone' => '0803 000 1111', 'buyer_address' => '12 Pipeline Road']);
+
+        $this->assertNull($invoice->customer_id);
+        $this->assertSame(['Chief Okoro', '0803 000 1111', '12 Pipeline Road'], [$invoice->buyer_name, $invoice->buyer_phone, $invoice->buyer_address]);
+        $this->assertSame(1, Customer::withoutGlobalScope('business')->count(), 'no customer was created');
+        $this->assertSame(0, Credit::withoutGlobalScope('business')->count(), 'nothing is owed');
+        $this->assertSame(240 - 48.0, $this->stock());
+        $sale = $this->sale($invoice);
+        $this->assertNull($sale->customer_id);
+        $this->assertSame($sale->total, $sale->moneyReceived());
+
+        $this->get("/invoices/{$invoice->id}")->assertOk()->assertSee('Chief Okoro')->assertSee('One-time customer');
+        $this->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('Chief Okoro')->assertSee('12 Pipeline Road');
+        $this->get('/invoices')->assertSee('Chief Okoro')->assertSee('Paid');
+        $this->get('/delivery-notes/'.$this->note($invoice)->id)->assertOk()->assertSee('Chief Okoro');
+    }
+
+    public function test_a_one_time_customer_needs_a_name_and_the_form_has_no_default_terms(): void
+    {
+        $this->signedIn($this->owner)->get('/invoices/create')->assertSee('Add a new customer')->assertDontSee('Payment on delivery');
+
+        $this->send(['customer_id' => 'new', 'buyer_name' => ''])->assertSessionHasErrors('buyer_name');
+        $this->assertSame(0, Invoice::withoutGlobalScope('business')->count());
     }
 }

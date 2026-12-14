@@ -129,7 +129,7 @@ class CreditsTest extends TestCase
         $this->signedIn($this->owner)->get("/sales/{$credit->sale_id}")->assertSee('Paid later')->assertSee('₦115.00');
         $this->signedIn($this->owner)->get('/sales')->assertSee('Owing ₦115.00');
         $this->signedIn($this->owner)->get("/sales/{$credit->sale_id}/receipt")->assertSee('₦115.00');
-        $this->assertStringContainsString('115.00,0.00,115.00', $this->signedIn($this->owner)->get('/credits/debtors.csv')->streamedContent());
+        $this->assertStringContainsString('115,0,115', $this->sheetText($this->signedIn($this->owner)->get('/credits/debtors.xlsx')->assertOk()->getContent()));
         $this->assertSame('partial', Sale::withoutGlobalScope('business')->find($credit->sale_id)->payment_status);
         // The money is in the register.
         $this->assertSame(10000, (int) RegisterEntry::where('type', 'debt_payment')->sum('amount'));
@@ -264,7 +264,7 @@ class CreditsTest extends TestCase
         foreach (['Accountant', 'Store Keeper', 'Staff'] as $role) {
             $user = $this->addMember($this->owner, $role);
             $this->signedIn($user)->get('/credits')->assertForbidden();
-            $this->signedIn($user)->get('/credits/debtors.csv')->assertForbidden();
+            $this->signedIn($user)->get('/credits/debtors.xlsx')->assertForbidden();
             $this->pay($credit, '10', [], $user)->assertForbidden();
         }
 
@@ -273,7 +273,7 @@ class CreditsTest extends TestCase
         $this->pay($credit, '10', [], $other)->assertNotFound();
         $this->signedIn($other)->post('/credits/debts', ['token' => 'x', 'customer_id' => $this->buyer->id, 'amount' => '5', 'started_on' => '2026-12-01'])
             ->assertSessionHasErrors('customer_id');
-        $this->assertStringNotContainsString('Mama', $this->signedIn($other)->get('/credits/debtors.csv')->streamedContent());
+        $this->assertStringNotContainsString('Mama', $this->sheetText($this->signedIn($other)->get('/credits/debtors.xlsx')->getContent()));
         $this->assertSame(0, $credit->fresh()->amount_paid);
         $this->assertSame(0, Register::withoutGlobalScope('business')->where('business_id', $other->business_id)->count());
     }

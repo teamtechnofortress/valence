@@ -32,7 +32,7 @@
     <div>
       @if($logo = $business->logoUrl())<img class="logo" src="{{ $logo }}" alt="{{ $business->name }}">@endif
       <h1>{{ $business->name }}</h1>
-      @if($invoice->store?->name && $invoice->store->name !== $business->name)<div>{{ $invoice->store->name }}</div>@endif
+      @if($invoice->store?->name && mb_strtolower(trim($invoice->store->name)) !== mb_strtolower(trim($business->name)))<div>{{ $invoice->store->name }}</div>@endif
       @if($invoice->store?->address)<div>{{ $invoice->store->address }}</div>@endif
       @if($invoice->store?->phone ?? $business->phone)<div>{{ $invoice->store?->phone ?? $business->phone }}</div>@endif
       @if($business->email)<div>{{ $business->email }}</div>@endif

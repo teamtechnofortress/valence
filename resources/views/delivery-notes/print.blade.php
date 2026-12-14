@@ -7,10 +7,10 @@
   <table>
     <tbody>
       @include('delivery-notes._details')
-      <tr><td class="muted">Customer</td><td>{{ $invoice->customer->name }}{{ $invoice->customer->phone ? ' · '.$invoice->customer->phone : '' }}</td></tr>
+      <tr><td class="muted">Customer</td><td>{{ $invoice->buyerName() }}{{ $invoice->buyerPhone() ? ' · '.$invoice->buyerPhone() : '' }}</td></tr>
     </tbody>
   </table>
   @include('delivery-notes._items')
-  @include('crates._owed', ['customerId' => $invoice->customer_id])
+  @if($invoice->customer_id)@include('crates._owed', ['customerId' => $invoice->customer_id])@endif
   <div class="sign"><div>Delivered by (name and signature)</div><div>Received by (name and signature)</div></div>
 @endsection

@@ -37,6 +37,24 @@ class ApiTest extends TestCase
         return $this->withToken(ApiToken::issue($user, 'Test phone'));
     }
 
+    public function test_a_receipt_and_docket_on_the_phone_carry_the_website_whatsapp_message(): void
+    {
+        $customer = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Musa', 'phone' => '08035550101', 'status' => 'active']);
+        $body = ['items' => $this->cart('2'), 'customer_id' => $customer->id];
+        $this->phone($this->owner);
+
+        $sale = $this->postJson('/api/v1/sales', $body + ['token' => (string) Str::uuid(), 'method' => 'Cash', 'expected_total' => 215000])
+            ->assertCreated();
+        $receipt = $this->getJson("/api/v1/sales/{$sale->json('id')}/receipt")->assertOk()->json('share_url');
+        $this->assertStringStartsWith('https://wa.me/2348035550101?text=', $receipt);
+        $this->assertStringContainsString('Receipt '.$sale->json('number'), rawurldecode($receipt));
+        $this->assertStringContainsString('2 × Malt', rawurldecode($receipt));
+
+        $saved = $this->postJson('/api/v1/saved-sales', $body)->assertCreated();
+        $docket = $this->getJson("/api/v1/saved-sales/{$saved->json('id')}/docket")->assertOk()->json('share_url');
+        $this->assertStringContainsString("Docket {$saved->json('code')} — not a receipt", rawurldecode($docket));
+    }
+
     private function cart(string $quantity = '1', array $extra = []): array
     {
         return [['type' => 'product', 'id' => $this->product->id, 'qty' => $quantity] + $extra];

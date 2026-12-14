@@ -108,8 +108,9 @@ class ProductsTest extends TestCase
         $owner = $this->registerBusiness();
         $res = $this->signedIn($owner)->get('/products/import/template');
         $res->assertOk();
-        $this->assertStringContainsString('Name,Description,Category', $res->streamedContent());
-        $this->assertStringContainsString('Color', $res->streamedContent());
+        $text = $this->sheetText($res->getContent());
+        $this->assertStringContainsString('Name,Description,Category', $text);
+        $this->assertStringContainsString('Color', $text);
     }
 
     /** Section 23: low-stock and expiring-soon filters match the thresholds. */

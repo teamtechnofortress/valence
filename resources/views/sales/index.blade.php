@@ -10,9 +10,9 @@
 <div class="page-head">
   <h1>Sales History</h1>
   <div style="display:flex;gap:8px">
-    <a class="btn" href="{{ route('sales.export', $query) }}">Export CSV</a>
+    <a class="btn" href="{{ route('sales.export', $query) }}">Export Excel</a>
     @if($user->hasPermission('sales.edit') && $user->hasPermission('sales.backdate'))
-      <button type="button" class="btn" onclick="document.getElementById('import-box').toggleAttribute('hidden')">Import CSV</button>
+      <button type="button" class="btn" onclick="document.getElementById('import-box').toggleAttribute('hidden')">Import Excel</button>
     @endif
     @can('sales.create')<a class="btn primary" href="{{ route('sales.create') }}">New Sale</a>@endcan
   </div>
@@ -26,7 +26,7 @@
     <a href="{{ route('sales.import.template') }}">Download template</a></p>
   <form method="POST" action="{{ route('sales.import') }}" enctype="multipart/form-data" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     @csrf
-    <input type="file" name="file" accept=".csv,text/csv" required>
+    <input type="file" name="file" accept=".xlsx,.csv" required>
     <button class="btn primary">Import</button>
   </form>
 </div>

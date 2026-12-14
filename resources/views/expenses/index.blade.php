@@ -3,7 +3,7 @@
 @section('content')
 @php $value = fn ($key) => $filters[$key] ?? ''; $day = fn ($d) => fmt_date($d->toDateString().' 12:00'); $user = auth()->user(); @endphp
 <div class="page-head"><h1>Expenses</h1>
-  @can('expenses.create')<div class="head-actions"><a class="btn" href="#import">Import CSV</a><a class="btn primary" href="{{ route('expenses.create') }}">New Expense</a></div>@endcan</div>
+  @can('expenses.create')<div class="head-actions"><a class="btn" href="#import">Import Excel</a><a class="btn primary" href="{{ route('expenses.create') }}">New Expense</a></div>@endcan</div>
 
 <div class="grid g4 stat-cards">
   <div class="card"><div class="stat-label">Total expenses</div><div class="stat" data-figure="total">{{ money($stats['total']) }}</div></div>
@@ -71,12 +71,12 @@
 
 @can('expenses.create')
 <div class="card" style="max-width:620px" id="import">
-  <h2>Import from CSV</h2>
+  <h2>Import from Excel</h2>
   <p class="muted"><b>Date</b>, <b>Category</b> and <b>Amount</b> are required; Paid by, Note and Reference are optional; imported rows do not change the cash register. Dates are day first. A row already on file is skipped.
     <a href="{{ route('expenses.import.template') }}">Download the template</a>.</p>
   <form method="POST" action="{{ route('expenses.import') }}" enctype="multipart/form-data">@csrf
-    <input type="file" name="file" accept=".csv,text/csv" required>
-    <div class="actions"><button class="btn">Import CSV</button></div>
+    <input type="file" name="file" accept=".xlsx,.csv" required>
+    <div class="actions"><button class="btn">Import Excel</button></div>
   </form>
 </div>
 @endcan

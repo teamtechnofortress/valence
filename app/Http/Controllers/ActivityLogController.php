@@ -6,7 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Settings;
-use App\Support\Csv;
+use App\Support\Xlsx;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -53,21 +53,15 @@ class ActivityLogController extends Controller
         $filters = $this->filters($request);
         // Fixed before the export logs itself, so the file does not contain its own entry.
         $query = $this->query($request, $filters)->where('id', '<=', (int) ActivityLog::max('id'))->with('user');
-        ActivityLogger::log('export', 'Activity Logs', 'Exported the activity log as CSV'
+        ActivityLogger::log('export', 'Activity Logs', 'Exported the activity log to Excel'
             .($filters ? ' ('.collect($filters)->map(fn ($v, $k) => "{$k}: {$v}")->implode(', ').')' : ''));
 
-        return response()->streamDownload(function () use ($query) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // so Excel shows ₦ and accents correctly
-            fputcsv($out, ['Date', 'User', 'Status', 'Action', 'Module', 'Description', 'IP Address'], escape: '');
-            foreach ($query->lazy(500) as $log) {
-                fputcsv($out, array_map([Csv::class, 'safe'], [
-                    fmt_datetime($log->created_at), $log->user?->name ?? '—', $log->status, $log->action,
-                    $log->module, $log->description, $log->ip_address,
-                ]), escape: '');
-            }
-            fclose($out);
-        }, 'activity-log-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $rows = [['Date', 'User', 'Status', 'Action', 'Module', 'Description', 'IP Address']];
+        foreach ($query->lazy(500) as $log) {
+            $rows[] = [fmt_datetime($log->created_at), $log->user?->name ?? '—', $log->status, $log->action, $log->module, $log->description, (string) $log->ip_address];
+        }
+
+        return Xlsx::download('activity-log-'.now()->format('Y-m-d').'.xlsx', $rows);
     }
 
     /** @return array<string, string> only the filters that were filled in and make sense */

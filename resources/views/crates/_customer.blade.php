@@ -18,7 +18,7 @@
   @if($crateEntries->isNotEmpty())
   <h3 class="form-section">Crate movements</h3>
   <table>
-    <thead><tr><th>Date</th><th>What happened</th><th>Crate type</th><th class="right">Out</th><th class="right">Returned</th><th class="right">Damaged</th><th>Recorded by</th></tr></thead>
+    <thead><tr><th>Date</th><th>What happened</th><th>Crate type</th><th class="right">Out</th><th class="right">Returned</th><th class="right">Damaged</th><th>Recorded by</th>@if(auth()->user()->isOwner())<th></th>@endif</tr></thead>
     <tbody>
     @foreach($crateEntries as $entry)
       <tr>
@@ -31,6 +31,7 @@
         <td class="right">{{ $entry->crates_returned ?: '' }}</td>
         <td class="right">{{ $entry->crates_damaged ?: '' }}</td>
         <td>{{ $entry->user->name }}</td>
+        @if(auth()->user()->isOwner())<td>@unless($entry->sale_id)<form method="POST" action="{{ route('crates.entries.destroy', $entry) }}" onsubmit="return confirm('Delete this crate record?')">@csrf @method('DELETE')<button class="btn sm danger">Delete</button></form>@endunless</td>@endif
       </tr>
     @endforeach
     </tbody>

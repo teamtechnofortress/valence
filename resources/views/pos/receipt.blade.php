@@ -46,8 +46,10 @@
 </head>
 <body>
 @if($isNew)<div class="toast" role="status">New sale of {{ money($sale->total) }} at {{ $sale->store?->name }}</div>@endif
+@php $share = app(\App\Services\Slips::class)->receiptMessage($sale, $business->name); @endphp
 <div class="tools">
   <button type="button" onclick="window.print()">Print receipt</button>
+  @include('partials.share', ['title' => 'Receipt '.$sale->number, 'text' => $share, 'phone' => $sale->customer?->phone])
   @can('sales.create')<a href="{{ route('sales.create') }}">New Sale</a>@endcan
   @can('sales.complete')<a href="{{ route('sales.waiting') }}">Saved Sales</a>@endcan
 </div>

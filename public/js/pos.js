@@ -66,7 +66,7 @@
     var box = $('tiles');
     box.innerHTML = '';
     box.className = 'tiles' + (T.layout === 'classic' ? ' classic' : '');
-    list.slice(0, 60).forEach(function (p) {
+    list.slice(0, 500).forEach(function (p) {
       var kids = [];
       if (p.image) kids.push(el('img', { src: p.image, alt: '' }));
       kids.push(el('b', { text: p.name }));
@@ -79,7 +79,7 @@
       box.appendChild(tile);
     });
     if (!list.length) box.appendChild(el('p', { class: 'muted', text: 'Nothing matches.' }));
-    if (list.length > 60) box.appendChild(el('p', { class: 'muted small', text: 'Showing 60 of ' + list.length + ' — search to narrow.' }));
+    if (list.length > 500) box.appendChild(el('p', { class: 'muted small', text: 'Showing 500 of ' + list.length + ' — search to narrow.' }));
   }
 
   // ---- add to cart ----

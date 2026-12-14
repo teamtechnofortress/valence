@@ -12,13 +12,14 @@ use App\Services\Settings;
 use App\Support\Csv;
 use App\Support\Money;
 use App\Support\Quantity;
+use App\Support\Xlsx;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Products — /products (spec Section 9): Single Add, Bulk Add, Import CSV, variants, bulk pricing. */
 class ProductController extends Controller
@@ -194,7 +195,7 @@ class ProductController extends Controller
 
     // ---- CSV import ---------------------------------------------------------
 
-    public function template(): StreamedResponse
+    public function template(): Response
     {
         $rows = [
             self::CSV_COLUMNS,
@@ -203,25 +204,19 @@ class ProductController extends Controller
             ['Peak Milk Tin', 'Evaporated milk', 'Groceries', 'Peak', '', '', '900', '1100', '60', '10', 'Piece', '', '', '31/12/2027', ''],
         ];
 
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            foreach ($rows as $row) {
-                fputcsv($out, $row);
-            }
-            fclose($out);
-        }, 'products-import-template.csv', ['Content-Type' => 'text/csv']);
+        return Xlsx::download('products-import-template.xlsx', $rows);
     }
 
     public function import(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:5120']]);
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120']]);
 
         [$header, $records] = Csv::read($request->file('file')->getRealPath());
         if (! in_array('name', $header, true)) {
-            return back()->withErrors(['file' => 'The CSV needs a “Name” column. Download the template and try again.']);
+            return back()->withErrors(['file' => 'The file needs a “Name” column. Download the template and try again.']);
         }
         if ($records === []) {
-            return back()->withErrors(['file' => 'The CSV had no readable rows. Download the template and try again.']);
+            return back()->withErrors(['file' => 'The file had no readable rows. Download the template and try again.']);
         }
         if ($problems = $this->checkRows($records)) {
             return back()->withErrors(['file' => array_merge(['Nothing was imported. Fix these rows and upload again:'], array_slice($problems, 0, 20))]);
@@ -281,7 +276,7 @@ class ProductController extends Controller
             }
         });
 
-        ActivityLogger::log('create', 'Products', "Imported {$productCount} product(s), {$variantCount} variant(s) from CSV");
+        ActivityLogger::log('create', 'Products', "Imported {$productCount} product(s), {$variantCount} variant(s) from Excel");
 
         return redirect()->route('products.index')
             ->with('success', "Imported {$productCount} product(s) and {$variantCount} variant(s).");

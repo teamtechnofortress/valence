@@ -8,7 +8,7 @@
   $sale = $invoice->sale;
   $live = $invoice->isLive();
   $note = $invoice->deliveryNote;
-  $share = "{$business->name}\nInvoice {$invoice->number}\n{$invoice->customer->name}\n"
+  $share = "{$business->name}\nInvoice {$invoice->number}\n{$invoice->buyerName()}\n"
       .$lines->map(fn ($l) => (float) $l['quantity'].' × '.$l['name'].($l['bulk_unit'] ? " ({$l['bulk_unit']})" : '').' — '.money($l['line_total']))->implode("\n")
       .($sums ? "\nTotal: ".money($sums['total']) : '').($sale ? "\nBalance due: ".money($owed) : '')
       ."\nDue: ".$day($invoice->due_date)
@@ -20,7 +20,7 @@
   <div class="head-actions">
     <a class="btn" href="{{ route('invoices.index') }}">Back</a>
     <a class="btn" href="{{ route('invoices.print', $invoice) }}" target="_blank">Print / PDF</a>
-    @include('partials.share', ['title' => 'Invoice '.$invoice->number, 'text' => $share, 'phone' => $invoice->customer->phone])
+    @include('partials.share', ['title' => 'Invoice '.$invoice->number, 'text' => $share, 'phone' => $invoice->buyerPhone()])
     @if($user->hasPermission('invoices.edit') && ($invoice->isDraft() || $live))<a class="btn" href="{{ route('invoices.edit', $invoice) }}">Edit</a>@endif
   </div>
 </div>
@@ -29,7 +29,7 @@
 
 <div class="grid g2">
   <div class="card"><table><tbody>
-    <tr><td class="muted">{{ \App\Models\Customer::TYPES[$invoice->customer->type] }}</td><td>@can('customers.view')<a href="{{ route('customers.show', $invoice->customer_id) }}">{{ $invoice->customer->name }}</a>@else{{ $invoice->customer->name }}@endcan</td></tr>
+    <tr><td class="muted">{{ $invoice->isOneTime() ? 'One-time customer' : \App\Models\Customer::TYPES[$invoice->customer->type] }}</td><td>@if($invoice->isOneTime()){{ $invoice->buyerName() }}{{ $invoice->buyerPhone() ? ' · '.$invoice->buyerPhone() : '' }}@else @can('customers.view')<a href="{{ route('customers.show', $invoice->customer_id) }}">{{ $invoice->customer->name }}</a>@else{{ $invoice->customer->name }}@endcan @endif</td></tr>
     <tr><td class="muted">Invoice date</td><td>{{ $invoice->isDraft() ? 'Set when issued' : $day($invoice->invoice_date) }}</td></tr>
     <tr><td class="muted">Due</td><td>{{ $day($invoice->due_date) }}</td></tr>
     <tr><td class="muted">Order channel</td><td>{{ $invoice->order_channel }}</td></tr>
@@ -57,7 +57,7 @@
 <div class="card table-scroll">
   <h2>Items</h2>
   @include('invoices._lines')
-  @include('crates._owed', ['customerId' => $invoice->customer_id])
+  @if($invoice->customer_id)@include('crates._owed', ['customerId' => $invoice->customer_id])@endif
   @if($invoice->isDraft())<p class="help">Prices are taken on the day the invoice is issued.</p>@endif
 </div>
 

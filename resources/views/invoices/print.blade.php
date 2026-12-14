@@ -13,11 +13,11 @@
 @section('body')
   @if($invoice->isDraft())<div class="stamp">DRAFT — NOT YET ISSUED</div>
   @elseif($invoice->sale->status !== 'completed')<div class="stamp">{{ strtoupper($invoice->sale->status) }}</div>@endif
-  <p><span class="muted">Bill to</span><br><b>{{ $invoice->customer->name }}</b>
-    @if($invoice->customer->address)<br>{{ $invoice->customer->address }}@endif
-    @if($invoice->customer->phone)<br>{{ $invoice->customer->phone }}@endif</p>
+  <p><span class="muted">Bill to</span><br><b>{{ $invoice->buyerName() }}</b>
+    @if($invoice->buyerAddress())<br>{{ $invoice->buyerAddress() }}@endif
+    @if($invoice->buyerPhone())<br>{{ $invoice->buyerPhone() }}@endif</p>
   @include('invoices._lines')
-  @include('crates._owed', ['customerId' => $invoice->customer_id])
+  @if($invoice->customer_id)@include('crates._owed', ['customerId' => $invoice->customer_id])@endif
   @if($invoice->notes)<p style="white-space:pre-line">{{ $invoice->notes }}</p>@endif
   @if($accounts)
     <div class="pay-to">

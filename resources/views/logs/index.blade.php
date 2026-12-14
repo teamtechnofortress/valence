@@ -3,7 +3,7 @@
 @section('content')
 @php $value = fn ($key) => $filters[$key] ?? ''; @endphp
 <div class="page-head"><h1>Activity Logs</h1>
-  @if($tab === 'logs')@can('logs.export')<a class="btn primary" href="{{ route('logs.export', $filters) }}">Export CSV</a>@endcan @endif</div>
+  @if($tab === 'logs')@can('logs.export')<a class="btn primary" href="{{ route('logs.export', $filters) }}">Export Excel</a>@endcan @endif</div>
 
 <div class="grid g3 stat-cards">
   <div class="card"><div class="stat-label">Online users</div><div class="stat" data-figure="online">{{ number_format($stats['online']) }}</div></div>

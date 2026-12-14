@@ -171,11 +171,11 @@ class TeamAndLogsTest extends TestCase
         ActivityLog::create(['action' => 'create', 'module' => 'Sales', 'status' => 'success', 'description' => '=1+1', 'user_id' => $this->owner->id]);
 
         $response = $this->get('/logs/export?module=Sales')->assertOk();
-        $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
-        $lines = array_values(array_filter(explode("\n", $response->streamedContent())));
-        $this->assertStringContainsString('Date,User,Status,Action,Module,Description,"IP Address"', $lines[0]);
+        $this->assertStringContainsString('spreadsheetml', $response->headers->get('Content-Type'));
+        $lines = array_values(array_filter(explode("\n", $this->sheetText($response->getContent()))));
+        $this->assertStringContainsString('Date,User,Status,Action,Module,Description,IP Address', $lines[0]);
         $this->assertCount(2, $lines);
-        $this->assertStringContainsString("'=1+1", $lines[1]);
+        $this->assertStringContainsString('=1+1', $lines[1]);
         $this->assertStringContainsString('module: Sales', $this->entry('Activity Logs', 'export')->description);
     }
 

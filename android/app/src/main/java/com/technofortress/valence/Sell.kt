@@ -289,6 +289,17 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
     }
     val ready = quote != null && quoted == wanted
 
+    // As on the website: every new sale names its salesman.
+    fun withSalesman(action: () -> Unit) {
+        if (till.customer == null) {
+            message = "Choose a salesman first."
+            picking = true
+        } else {
+            message = ""
+            action()
+        }
+    }
+
     fun save(docket: Boolean) {
         busy = true
         scope.launch {
@@ -309,7 +320,7 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { picking = true }, enabled = !locked, modifier = Modifier.weight(1f)) {
-                        Text(till.customer?.text("name") ?: "Walk-in Customer", maxLines = 1)
+                        Text(till.customer?.text("name") ?: "Select a salesman", maxLines = 1)
                     }
                     OutlinedButton(onClick = { savedOpen = true }) { Text("Saved sales") }
                 }
@@ -361,11 +372,11 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!locked) {
-                    OutlinedButton(onClick = { save(false) }, enabled = ready && !busy) { Text("Save") }
-                    if (data.optBoolean("dockets")) OutlinedButton(onClick = { save(true) }, enabled = ready && !busy) { Text("Docket") }
+                    OutlinedButton(onClick = { withSalesman { save(false) } }, enabled = ready && !busy) { Text("Save") }
+                    if (data.optBoolean("dockets")) OutlinedButton(onClick = { withSalesman { save(true) } }, enabled = ready && !busy) { Text("Docket") }
                 }
                 if (data.optBoolean("canComplete")) {
-                    Button(onClick = { paying = true }, enabled = ready && !busy, modifier = Modifier.weight(1f)) { Text("Take payment") }
+                    Button(onClick = { withSalesman { paying = true } }, enabled = ready && !busy, modifier = Modifier.weight(1f)) { Text("Take payment") }
                 }
             }
             if (!data.optBoolean("canComplete")) Text("Press Save. The Accountant takes payment and completes it.", style = MaterialTheme.typography.bodySmall)
@@ -415,13 +426,13 @@ private fun CustomerPicker(api: Api, till: TillState, canAdd: Boolean, close: ()
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun choose(customer: JSONObject?) {
+    fun choose(customer: JSONObject) {
         till.customer = customer
-        if ((customer?.optLong("store_credit") ?: 0) <= 0) till.storeCredit = false
+        if (customer.optLong("store_credit") <= 0) till.storeCredit = false
         close()
     }
 
-    FormDialog("Sell to", "Walk-in", close, onConfirm = { choose(null) }) {
+    FormDialog("Sell to", "Close", close, onConfirm = close) {
         Field("Search salesmen, or type a new name", search, { search = it })
         till.customers
             .filter { search.isBlank() || (it.text("name") + " " + it.text("phone")).contains(search.trim(), ignoreCase = true) }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Http\Response;
 use ZipArchive;
 
 /**
@@ -27,6 +28,7 @@ class Xlsx
         $zip->open($path, ZipArchive::OVERWRITE);
 
         $names = [];
+        $sheetXml = [];
         $types = $rels = $list = '';
         $n = 0;
         foreach ($sheets as $name => $rows) {
@@ -36,7 +38,7 @@ class Xlsx
                 $name = mb_substr($name, 0, 28)." $n";
             }
             $names[] = mb_strtolower($name);
-            $zip->addFromString("xl/worksheets/sheet{$n}.xml", self::sheet($rows));
+            $sheetXml[$n] = self::sheet($rows);
             $types .= "<Override PartName=\"/xl/worksheets/sheet{$n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>";
             $rels .= "<Relationship Id=\"rId{$n}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{$n}.xml\"/>";
             $list .= '<sheet name="'.self::text($name)."\" sheetId=\"{$n}\" r:id=\"rId{$n}\"/>";
@@ -60,12 +62,41 @@ class Xlsx
             .'<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
             .'<cellXfs count="4"><xf/><xf numFmtId="4" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/><xf fontId="1" numFmtId="4" applyFont="1" applyNumberFormat="1"/></cellXfs>'
             .'</styleSheet>');
+        // Written last so that [Content_Types].xml comes first in the file, as Excel itself does; some checkers need that to call it .xlsx.
+        foreach ($sheetXml as $i => $xml) {
+            $zip->addFromString("xl/worksheets/sheet{$i}.xml", $xml);
+        }
         $zip->close();
 
         $bytes = file_get_contents($path);
         unlink($path);
 
         return $bytes;
+    }
+
+    /**
+     * A download of plain rows (the first row is the heading). Numbers in text form become real numbers,
+     * except those with a leading zero, such as phone numbers and codes.
+     *
+     * @param  list<list<mixed>>  $rows
+     */
+    public static function download(string $name, array $rows): Response
+    {
+        $sheet = [];
+        foreach (array_values($rows) as $r => $row) {
+            $sheet[] = array_map(function ($cell) use ($r) {
+                if (is_string($cell) && preg_match('/^-?(0|[1-9]\d{0,14})(\.\d+)?$/', $cell)) {
+                    $cell = str_contains($cell, '.') ? (float) $cell : (int) $cell;
+                }
+
+                return [$cell, $r === 0 ? self::BOLD : self::PLAIN];
+            }, array_values($row));
+        }
+
+        return response(self::build(['Sheet1' => $sheet]), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+        ]);
     }
 
     /** The first sheet as [row number => [column letters => value]]. Formulas give their saved result. */

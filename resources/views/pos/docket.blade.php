@@ -24,8 +24,10 @@
   </style>
 </head>
 <body>
+@php $share = app(\App\Services\Slips::class)->docketMessage($saved, $quote, $business->name); @endphp
 <div class="tools">
   <button type="button" onclick="window.print()">Print docket</button>
+  @include('partials.share', ['title' => 'Docket '.$saved->code, 'text' => $share, 'phone' => $saved->customer?->phone])
   @can('sales.create')<a href="{{ route('sales.create') }}">Back to till</a>@endcan
   @can('sales.complete')<a href="{{ route('sales.waiting') }}">Saved Sales</a>@endcan
 </div>

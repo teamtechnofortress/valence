@@ -30,7 +30,7 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 
-/** The camera, reading barcodes until it is closed. The same code is taken again after two seconds. */
+/** The camera, reading barcodes until it is closed. A code held in view counts once: take it away to add another. */
 @Composable
 fun Scanner(onCode: (String) -> Unit) {
     val context = LocalContext.current
@@ -59,9 +59,10 @@ fun Scanner(onCode: (String) -> Unit) {
             decodeContinuous(object : BarcodeCallback {
                 override fun barcodeResult(result: BarcodeResult) {
                     val now = SystemClock.elapsedRealtime()
-                    if (result.text == last && now - at < 2_000) return
+                    val stillInView = result.text == last && now - at < 3_000
                     last = result.text
                     at = now
+                    if (stillInView) return
                     tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
                     handler(result.text)
                 }

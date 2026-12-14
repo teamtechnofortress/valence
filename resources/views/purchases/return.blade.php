@@ -8,7 +8,7 @@
   <input type="hidden" name="token" value="{{ old('token', $token) }}">
   <div class="table-scroll"><table><thead><tr><th>Product</th><th>Bought</th><th>Can send back</th><th>Send back now</th></tr></thead><tbody>
     @foreach($purchase->items as $item)
-      @php $left = round((float) $item->quantity - (float) $item->returned_quantity, 3); @endphp
+      @php $left = round(min((float) $item->quantity, $item->received()) - (float) $item->returned_quantity, 3); @endphp
       <tr><td>{{ $item->name }}</td><td>{{ (float) $item->quantity }} × {{ $item->unitLabel() }}</td><td>{{ $left }}</td>
         <td>@if($left > 0)<input type="text" inputmode="decimal" name="qty[{{ $item->id }}]" value="{{ old('qty.'.$item->id) }}" aria-label="Quantity of {{ $item->name }} to send back" style="width:100px">@else — @endif</td></tr>
     @endforeach

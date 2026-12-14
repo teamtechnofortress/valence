@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CrateEntry;
 use App\Models\Customer;
+use App\Services\ActivityLogger;
 use App\Services\Crates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -59,6 +60,20 @@ class CrateController extends Controller
             'token' => (string) Str::uuid(),
             'chosen' => ['customer' => (int) $request->query('customer'), 'type' => (int) $request->query('type')],
         ]);
+    }
+
+    /** Owner only. A crate return can be removed; crates that went out with a sale go when that sale is deleted. */
+    public function destroy(Request $request, CrateEntry $entry)
+    {
+        abort_unless($request->user()->isOwner(), 403, 'Only the Owner can delete a crate record.');
+        if ($entry->sale_id) {
+            return back()->withErrors(['entry' => 'This crate record belongs to a sale. Delete or return the sale instead.']);
+        }
+        $entry->load(['customer', 'crateType']);
+        $entry->delete();
+        ActivityLogger::log('delete', 'Empty Crates', "Deleted a crate record for {$entry->customer->name}: {$entry->crates_returned} returned, {$entry->crates_damaged} damaged ({$entry->crateType->name})");
+
+        return back()->with('success', 'Crate record deleted.');
     }
 
     public function store(Request $request)

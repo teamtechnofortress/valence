@@ -101,6 +101,8 @@ class PurchaseController extends Controller
             'items.*.qty' => ['nullable', 'string', 'max:20'],
             'items.*.cost' => ['nullable', 'string', 'max:20'],
             'items.*.excise' => ['nullable', 'string', 'max:20'],
+            'items.*.received' => ['nullable', 'string', 'max:20'],
+            'items.*.promo' => ['nullable', 'string', 'max:20'],
             'items.*.batch_no' => ['nullable', 'string', 'max:60'],
             'items.*.expiry_date' => ['nullable', 'date_format:Y-m-d'],
         ] + PurchaseFileController::rules(), ['supplier_id.required' => 'Choose the supplier.', 'payment.required' => 'Say whether it is paid.'] + PurchaseFileController::messages());
