@@ -64,5 +64,6 @@
 <script>window.PALETTE_ITEMS = @json($palette);</script>
 <script src="{{ asset('js/app.js') }}"></script>
 <script src="{{ asset('js/password-toggle.js') }}"></script>
+<script src="{{ asset('js/dates.js') }}?v={{ @filemtime(public_path('js/dates.js')) }}"></script>
 </body>
 </html>
