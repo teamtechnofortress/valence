@@ -418,7 +418,7 @@ class InvoicesTest extends TestCase
 
         $this->signedIn($this->owner)->get('/invoices')->assertSee('Payment Accounts');
         $this->signedIn($this->owner)->get('/invoices/create')->assertSee('Add Payment Accounts');
-        $this->signedIn($this->owner)->get('/invoices/payment-accounts')->assertOk()->assertSee('Moniepoint - Valence 5');
+        $this->signedIn($this->owner)->get('/invoices/payment-accounts')->assertOk()->assertSee('Moniepoint - Valence 5')->assertSee('Moniepoint - Valence 6')->assertSee('UBA POS')->assertDontSee('Moniepoint - Valence 3');
         $this->signedIn($this->owner)->put('/invoices/payment-accounts', ['accounts' => $rows])->assertSessionHasNoErrors();
 
         $this->signedIn($this->owner)->get('/invoices/create')->assertSee('Moniepoint - Valence 2 · 9012345678');

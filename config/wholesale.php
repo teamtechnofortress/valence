@@ -57,7 +57,7 @@ return [
     // VAT a supplier charges on goods plus excise, used on Record New Purchase.
     'purchase_vat' => '7.5',
 
-    'invoice_accounts' => ['Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 3', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5'],
+    'invoice_accounts' => ['Moniepoint - Valence 1', 'Moniepoint - Valence 2', 'Moniepoint - Valence 4', 'Moniepoint - Valence 5', 'Moniepoint - Valence 6', 'UBA POS'],
 
     'payment_methods' => [
         'Cash', 'Bank Transfer',

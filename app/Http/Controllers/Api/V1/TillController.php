@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\SavedSaleController;
 use App\Models\Customer;
+use App\Models\Sale;
 use App\Models\SavedSale;
 use App\Services\Slips;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 
 /**
@@ -72,5 +75,16 @@ class TillController extends PosController
         abort_unless($this->settings->get($request->user()->business_id, 'dockets_enabled'), 404);
 
         return response()->json($slips->docket($request->user(), SavedSale::visibleTo($request->user())->with(['user', 'customer'])->findOrFail($saved)));
+    }
+
+    /** The very PDF the website shares on WhatsApp. */
+    public function receiptPdf(Request $request, Sale $sale): Response
+    {
+        return $this->receipt($request->merge(['pdf' => true]), $sale);
+    }
+
+    public function docketPdf(Request $request, SavedSaleController $savedSales, int $saved): Response
+    {
+        return $savedSales->docket($request->merge(['pdf' => true]), $this->checkout, $this->settings, $saved);
     }
 }

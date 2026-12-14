@@ -55,6 +55,24 @@ class ApiTest extends TestCase
         $this->assertStringContainsString("Docket {$saved->json('code')} — not a receipt", rawurldecode($docket));
     }
 
+    public function test_the_phone_downloads_the_receipt_and_docket_as_the_website_pdf(): void
+    {
+        $body = ['items' => $this->cart()];
+        $this->phone($this->owner);
+
+        $sale = $this->postJson('/api/v1/sales', $body + ['token' => (string) Str::uuid(), 'method' => 'Cash', 'expected_total' => 107500])
+            ->assertCreated();
+        $saved = $this->postJson('/api/v1/saved-sales', $body)->assertCreated();
+
+        foreach (["/api/v1/sales/{$sale->json('id')}/receipt/pdf", "/api/v1/saved-sales/{$saved->json('id')}/docket/pdf"] as $address) {
+            $response = $this->get($address)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+
+        $this->phone($this->addMember($this->owner, 'Store Keeper'));
+        $this->get("/api/v1/sales/{$sale->json('id')}/receipt/pdf")->assertForbidden();
+    }
+
     private function cart(string $quantity = '1', array $extra = []): array
     {
         return [['type' => 'product', 'id' => $this->product->id, 'qty' => $quantity] + $extra];

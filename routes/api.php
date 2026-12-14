@@ -31,11 +31,13 @@ Route::name('api.')->group(function () {
         Route::post('/saved-sales', [SavedSaleController::class, 'store'])->middleware('permission:sales.create')->name('saved.store');
         Route::get('/saved-sales/{saved}', [TillController::class, 'savedSale'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.show');
         Route::get('/saved-sales/{saved}/docket', [TillController::class, 'docketSlip'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.docket');
+        Route::get('/saved-sales/{saved}/docket/pdf', [TillController::class, 'docketPdf'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.docket.pdf');
         Route::delete('/saved-sales/{saved}', [SavedSaleController::class, 'destroy'])->middleware('permission:sales.create,sales.complete')->whereNumber('saved')->name('saved.destroy');
 
         // Sales History
         Route::get('/sales', [SaleController::class, 'list'])->middleware('permission:sales.view')->name('sales.index');
         Route::get('/sales/{sale}/receipt', [SaleController::class, 'receiptSlip'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt');
+        Route::get('/sales/{sale}/receipt/pdf', [TillController::class, 'receiptPdf'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt.pdf');
         Route::post('/sales/{sale}/refund', [SaleController::class, 'refundSale'])->middleware('permission:sales.refund')->whereNumber('sale')->name('sales.refund');
 
         // Products and customers

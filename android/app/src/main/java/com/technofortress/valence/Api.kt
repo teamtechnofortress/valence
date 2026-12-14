@@ -28,18 +28,21 @@ class Api(context: Context) {
     suspend fun get(path: String, query: Map<String, String> = emptyMap()): String {
         val tail = query.filterValues { it.isNotBlank() }
             .map { (key, value) -> "$key=" + URLEncoder.encode(value, "UTF-8") }.joinToString("&")
-        return request("GET", if (tail.isEmpty()) path else "$path?$tail", null)
+        return request("GET", if (tail.isEmpty()) path else "$path?$tail", null).decodeToString()
     }
+
+    /** A file the server makes, such as a receipt PDF. */
+    suspend fun download(path: String) = request("GET", path, null)
 
     suspend fun getObject(path: String, query: Map<String, String> = emptyMap()) = JSONObject(get(path, query))
 
     suspend fun getArray(path: String, query: Map<String, String> = emptyMap()) = JSONArray(get(path, query))
 
-    suspend fun post(path: String, body: JSONObject = JSONObject()) = JSONObject(request("POST", path, body))
+    suspend fun post(path: String, body: JSONObject = JSONObject()) = JSONObject(request("POST", path, body).decodeToString())
 
-    suspend fun delete(path: String) = JSONObject(request("DELETE", path, null))
+    suspend fun delete(path: String) = JSONObject(request("DELETE", path, null).decodeToString())
 
-    private suspend fun request(method: String, path: String, body: JSONObject?): String = withContext(Dispatchers.IO) {
+    private suspend fun request(method: String, path: String, body: JSONObject?): ByteArray = withContext(Dispatchers.IO) {
         val connection = URL("${BuildConfig.SERVER_URL}/api/v1$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
@@ -53,15 +56,15 @@ class Api(context: Context) {
                 connection.outputStream.use { it.write(body.toString().toByteArray()) }
             }
             val status = connection.responseCode
-            val text = (if (status < 400) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (status < 400) return@withContext text
+            val received = (if (status < 400) connection.inputStream else connection.errorStream)
+                ?.use { it.readBytes() } ?: ByteArray(0)
+            if (status < 400) return@withContext received
 
             if (status == 401 && token != null) {
                 token = null
                 withContext(Dispatchers.Main) { onSignedOut() }
             }
-            throw ApiError(explain(status, text), status)
+            throw ApiError(explain(status, received.decodeToString()), status)
         } catch (e: IOException) {
             throw ApiError("Cannot reach the server. Check the internet connection.")
         } finally {
