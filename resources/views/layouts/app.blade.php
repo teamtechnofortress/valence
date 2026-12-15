@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>@yield('title', 'Dashboard') · {{ config('wholesale.brand') }}</title>
+  <link rel="icon" type="image/png" href="{{ asset('images/logo-small.png') }}">
   <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ @filemtime(public_path('css/app.css')) }}">
 </head>
 <body>
@@ -19,7 +20,7 @@
 @endphp
 <div class="shell">
   <aside class="sidebar" id="sidebar">
-    <div class="brand">{{ config('wholesale.brand') }}</div>
+    <div class="brand"><img src="{{ asset('images/logo-small.png') }}" alt="" width="30" height="30"><span>{{ config('wholesale.brand') }}</span></div>
     <div class="store-switch"><label>STORE</label><b style="color:#fff">{{ $store?->name }}</b></div>
     <nav class="nav" aria-label="Main">
       @php

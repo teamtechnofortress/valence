@@ -7,7 +7,7 @@
 | from here at calculation time — tax always comes from the business's tax records.
 */
 return [
-    'brand' => env('APP_NAME', 'Drinks Wholesale App'),
+    'brand' => 'Valence Ent.',
     'html_lang' => 'en-NG',
 
     // Business code, e.g. INK-AB12CD34 (spec Section 3).

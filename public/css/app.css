@@ -180,3 +180,33 @@ table.drivers input[type=text]{min-width:140px}
 
 .dmy{position:relative;display:inline-flex;align-items:center;width:100%}.dmy[hidden]{display:none}.dmy-text{width:100%;padding-right:38px}.dmy-pick{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px 6px;cursor:pointer;font-size:16px;line-height:1}.dmy-real{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 table.pur-items{width:100%}table.pur-items th{white-space:nowrap;padding:6px 6px}table.pur-items td{padding:6px 6px;overflow-wrap:normal;word-break:normal}table.pur-items td:first-child{min-width:150px}table.pur-items td.right,table.pur-items td:nth-child(7){white-space:nowrap}
+
+/* Sign-in: a white card with a red border, as the client drew it */
+body.lg{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:#fff}
+.lg-card{width:100%;max-width:860px;border:3px solid #d71920;border-radius:26px;overflow:hidden;background:#fff;animation:lg-rise .6s ease both}
+.lg-head{display:flex;align-items:center;gap:18px;padding:18px 30px;border-bottom:3px solid #d71920}
+.lg-logo{width:64px;height:auto;flex:none}
+.lg-name{display:flex;flex-direction:column;line-height:1}
+.lg-name b{font-size:40px;font-weight:900;letter-spacing:.02em;color:#d71920}
+.lg-name span{font-size:22px;font-weight:800;letter-spacing:.06em;color:#10294a;margin-top:4px}
+.lg-partner{margin-left:auto;display:flex;align-items:center;gap:12px;padding-left:22px;border-left:2px solid #d71920}
+.lg-partner img{height:46px;width:auto}.lg-partner b{font-size:38px;font-weight:900;color:#10294a;letter-spacing:.02em}
+.lg-drinks{display:block;width:calc(100% - 60px);height:auto;margin:14px 30px 0;animation:lg-slide .9s .15s ease both}
+.lg-form{padding:6px 34px 30px}
+.lg-form h1{font-size:24px;color:#10294a;margin:8px 0 2px}
+.lg-form label{font-size:21px;font-weight:800;color:#10294a;margin:12px 0 8px}
+.lg-form label.inline{font-size:15px;font-weight:600;margin:4px 0}
+.lg-field{position:relative}
+.lg-field>svg{position:absolute;left:18px;top:50%;transform:translateY(-50%);width:26px;height:26px;fill:none;stroke:#44546a;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.lg-form input[type=text],.lg-form input[type=password],.lg-form input[type=email]{width:100%;box-sizing:border-box;border:2px solid #aab3c5;border-radius:14px;padding:16px 18px;font-size:19px;background:#fff}
+.lg-field input{padding-left:62px!important}
+.lg-form input:focus{outline:0;border-color:#d71920;box-shadow:0 0 0 4px rgba(215,25,32,.14)}
+.lg-form a{color:#d71920;font-weight:600}
+.lg-form .btn.primary{display:block;margin-top:14px;background:#d71920;border:0;color:#fff;font-size:26px;font-weight:900;letter-spacing:.02em;padding:18px;border-radius:14px;box-shadow:0 8px 18px rgba(215,25,32,.28);transition:transform .15s,box-shadow .15s}
+.lg-form .btn.primary:hover{transform:translateY(-1px);background:#bd1218;box-shadow:0 12px 24px rgba(215,25,32,.36)}
+@keyframes lg-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes lg-slide{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@media(max-width:700px){.lg-head{gap:10px;padding:12px 14px}.lg-logo{width:40px}.lg-name b{font-size:20px}.lg-name span{font-size:11px}.lg-partner{padding-left:10px;gap:6px}.lg-partner img{height:24px}.lg-partner b{font-size:18px}.lg-drinks{width:calc(100% - 24px);margin:10px 12px 0}.lg-form{padding:4px 16px 22px}.lg-form label{font-size:17px}.lg-form input[type=text],.lg-form input[type=password]{font-size:16px;padding:13px 14px}.lg-field input{padding-left:52px!important}.lg-field>svg{left:14px;width:22px;height:22px}.lg-field .pw-toggle{width:44px}.lg-field .pw-toggle svg{width:20px;height:20px}.lg-form .btn.primary{font-size:19px;padding:15px}}
+@media(prefers-reduced-motion:reduce){.lg-card,.lg-drinks{animation:none}}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:30px;height:auto;flex:none}.brand>span{color:#fff}
+.lg-field>svg{z-index:3}.lg-field .pw-toggle{width:52px;z-index:3}.lg-field .pw-toggle svg{width:24px;height:24px;position:static;transform:none}.lg-field .pw-wrap>input{padding-right:54px!important}.lg-field .pw-wrap{display:block}

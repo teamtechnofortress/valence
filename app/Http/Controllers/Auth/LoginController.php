@@ -28,7 +28,7 @@ class LoginController extends Controller
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
-        $user = $this->signIn->check($data['mode'] ?? 'email', $data['identifier'], $data['password'], $request->ip());
+        $user = $this->signIn->check($data['mode'] ?? (str_contains($data['identifier'], '@') ? 'email' : 'username'), $data['identifier'], $data['password'], $request->ip());
 
         // Optional one-time code at sign-in (Section 16: master toggle + sign-in sub-toggle).
         if ($this->codes->required($user, 'signin')) {

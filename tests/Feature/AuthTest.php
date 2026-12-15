@@ -65,6 +65,16 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($owner);
     }
 
+    public function test_the_single_sign_in_box_works_out_email_or_username_by_itself(): void
+    {
+        $owner = $this->registerBusiness();
+        $this->post('/login', ['identifier' => $owner->username, 'password' => self::PASSWORD])->assertRedirect('/');
+        $this->assertAuthenticatedAs($owner);
+        $this->post('/logout');
+        $this->post('/login', ['identifier' => $owner->email, 'password' => self::PASSWORD])->assertRedirect('/');
+        $this->assertAuthenticatedAs($owner);
+    }
+
     public function test_wrong_password_inactive_user_and_unknown_user_cannot_sign_in(): void
     {
         $owner = $this->registerBusiness();
