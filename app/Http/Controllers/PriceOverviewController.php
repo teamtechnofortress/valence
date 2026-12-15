@@ -8,6 +8,7 @@ use App\Models\PurchaseItem;
 use App\Services\ActivityLogger;
 use App\Support\Xlsx;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -31,6 +32,16 @@ class PriceOverviewController extends Controller
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'product' => $product,
         ]);
+    }
+
+    /** Owner only: forgets every earlier price. Current costs and selling prices stay as they are. */
+    public function clear(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->isOwner(), 403, 'Only the Owner can clear the price history.');
+        $count = PriceChange::query()->delete();
+        ActivityLogger::log('delete', 'Purchases', "Cleared the price history ({$count} entries)", $request->user());
+
+        return redirect()->route('prices.index')->with('success', 'The price history was cleared.');
     }
 
     public function show(Product $product): View

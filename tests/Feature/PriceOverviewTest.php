@@ -32,6 +32,23 @@ class PriceOverviewTest extends TestCase
         $this->get('/price-overview/download.xlsx')->assertOk()->assertHeader('content-disposition', 'attachment; filename="product-price-overview.xlsx"');
     }
 
+    public function test_only_the_owner_can_clear_the_price_history_and_current_prices_stay(): void
+    {
+        $owner = $this->registerBusiness();
+        $coke = Product::create(['business_id' => $owner->business_id, 'name' => 'Coke', 'sku' => 'COKE', 'cost' => 100, 'selling_price' => 200, 'stock' => 0]);
+        $coke->update(['cost' => 150]);
+        $this->assertSame(1, PriceChange::count());
+
+        $keeper = $this->addMember($owner, 'Store Keeper');
+        $this->signedIn($keeper)->delete('/price-overview')->assertForbidden();
+        $this->assertSame(1, PriceChange::count());
+
+        $this->signedIn($owner)->get('/price-overview')->assertSee('Clear Price History');
+        $this->delete('/price-overview')->assertRedirect('/price-overview');
+        $this->assertSame(0, PriceChange::count());
+        $this->assertSame(150, $coke->fresh()->cost);
+    }
+
     public function test_changing_stock_alone_records_nothing_and_other_roles_are_kept_out(): void
     {
         $owner = $this->registerBusiness();

@@ -273,6 +273,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/price-overview', [PriceOverviewController::class, 'index'])->middleware('permission:purchases.view')->name('prices.index');
         Route::get('/price-overview/orders', [PriceOverviewController::class, 'orders'])->middleware('permission:purchases.view')->name('prices.orders');
         Route::get('/price-overview/download.xlsx', [PriceOverviewController::class, 'export'])->middleware('permission:purchases.view')->name('prices.export');
+        Route::delete('/price-overview', [PriceOverviewController::class, 'clear'])->middleware('permission:purchases.view')->name('prices.clear');
         Route::get('/price-overview/{product}', [PriceOverviewController::class, 'show'])->middleware('permission:purchases.view')->whereNumber('product')->name('prices.show');
         Route::get('/purchases', [PurchaseController::class, 'index'])->middleware('permission:purchases.view')->name('purchases.index');
         Route::get('/purchases/create', [PurchaseController::class, 'create'])->middleware('permission:purchases.create')->name('purchases.create');

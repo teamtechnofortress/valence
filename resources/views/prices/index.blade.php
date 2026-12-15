@@ -34,4 +34,12 @@
     </tbody>
   </table>
 </div>
+@if(auth()->user()->isOwner())
+<form class="card" method="POST" action="{{ route('prices.clear') }}" onsubmit="return confirm('Clear the whole price history for good? Current prices stay. This cannot be undone.')">
+  @csrf @method('DELETE')
+  <h2>Clear price history</h2>
+  <p class="muted small">Only the Owner can do this. It forgets every earlier price (the Previous price, Change and History entries). Today's cost and selling prices are not touched, and purchases that still exist keep showing under Every Order.</p>
+  <button class="btn danger">Clear Price History</button>
+</form>
+@endif
 @endsection
