@@ -210,3 +210,15 @@ body.lg{margin:0;min-height:100vh;display:flex;align-items:center;justify-conten
 @media(prefers-reduced-motion:reduce){.lg-card,.lg-drinks{animation:none}}
 .brand{display:flex;align-items:center;gap:10px}.brand img{width:30px;height:auto;flex:none}.brand>span{color:#fff}
 .lg-field>svg{z-index:3}.lg-field .pw-toggle{width:52px;z-index:3}.lg-field .pw-toggle svg{width:24px;height:24px;position:static;transform:none}.lg-field .pw-wrap>input{padding-right:54px!important}.lg-field .pw-wrap{display:block}
+
+/* Side menu in the same red as the business banner on the dashboard */
+.sidebar{background:linear-gradient(170deg,#c8102e,#8f0b1f);color:#fde8ec}
+.sidebar .brand,.sidebar .store-switch,.sidebar .me{border-color:rgba(255,255,255,.2)}
+.sidebar .store-switch label,.sidebar .nav-section{color:rgba(255,255,255,.62)}
+.sidebar .store-switch select{background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.25)}
+.sidebar .nav a{color:#fde8ec}
+.sidebar .nav a:hover,.sidebar .nav a.active{background:rgba(0,0,0,.24);color:#fff}
+.sidebar .nav a.active{border-left-color:#fff}
+.sidebar .nav a .ico{color:#ffd6dc}.sidebar .nav a .soon{color:rgba(255,255,255,.6)}
+.sidebar .nav-count{color:#fff}
+.sidebar .me{color:rgba(255,255,255,.75)}
