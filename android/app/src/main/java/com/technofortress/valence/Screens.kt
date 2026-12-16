@@ -4,9 +4,56 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,6 +63,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -72,30 +120,86 @@ fun LoginScreen(api: Api, done: (JSONObject) -> Unit) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Valence", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            if (challenge == null) {
-                Text("Sign in with the same details as the website.")
-                Field("Email or username", identifier, { identifier = it })
-                Field("Password", password, { password = it }, secret = true)
-            } else {
-                Text("A 6-digit code has been emailed to you.")
-                Field("Code", code, { code = it }, number = true)
+    Column(Modifier.fillMaxSize().background(Color.White).imePadding().verticalScroll(rememberScrollState()).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.logo), contentDescription = null, Modifier.size(52.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("VALENCE", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Brand.red)
+                    Text("ENTERPRISES", fontSize = 11.sp, letterSpacing = 3.sp, color = Brand.muted)
+                }
+                Image(painterResource(R.drawable.coca_cola), contentDescription = "Coca-Cola", Modifier.height(34.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("MDP", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Brand.ink)
             }
-            ErrorText(error)
-            Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else "Sign in") }
-            if (challenge != null) TextButton(onClick = { challenge = null; code = "" }) { Text("Start again") }
+            Image(
+                painterResource(R.drawable.drinks), contentDescription = null,
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth,
+            )
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (challenge == null) {
+                    Text("Email / Username", fontWeight = FontWeight.Bold)
+                    LoginField("Enter your email or username", identifier, Icons.Filled.Email) { identifier = it }
+                    Text("Password", fontWeight = FontWeight.Bold)
+                    LoginField("Enter your password", password, Icons.Filled.Lock, secret = true) { password = it }
+                } else {
+                    Text("A 6-digit code has been emailed to you.")
+                    LoginField("Code", code, Icons.Filled.Lock, number = true) { code = it }
+                }
+                ErrorText(error)
+                Button(
+                    onClick = ::submit, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD71920)),
+                ) { Text(if (busy) "PLEASE WAIT…" else "SIGN IN TO DASHBOARD", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+                if (challenge != null) TextButton(onClick = { challenge = null; code = "" }) { Text("Start again") }
+            }
         }
     }
 }
 
 @Composable
-fun DashboardScreen(api: Api) {
+private fun LoginField(placeholder: String, value: String, icon: ImageVector, secret: Boolean = false, number: Boolean = false, onChange: (String) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value, onValueChange = onChange, singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = Brand.muted) },
+        trailingIcon = if (secret) {
+            { IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Show or hide password") } }
+        } else null,
+        visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = when { secret -> KeyboardType.Password; number -> KeyboardType.Number; else -> KeyboardType.Text }),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brand.red),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private val tiles = listOf(
+    listOf(Color(0xFFC8102E), Color(0xFFEF4B5F)),
+    listOf(Color(0xFFF57C00), Color(0xFFFFB04A)),
+    listOf(Color(0xFF18864B), Color(0xFF3FBF7F)),
+    listOf(Color(0xFF1565C0), Color(0xFF4F9BEF)),
+    listOf(Color(0xFF7B1FA2), Color(0xFFB65FD6)),
+    listOf(Color(0xFF00838F), Color(0xFF3DBFCB)),
+)
+
+private fun cardIcon(title: String): ImageVector = when {
+    title.contains("owed", true) || title.contains("debt", true) -> Icons.Filled.AccountBalanceWallet
+    title.contains("return", true) -> Icons.AutoMirrored.Filled.Undo
+    title.contains("profit", true) -> Icons.AutoMirrored.Filled.TrendingUp
+    title.contains("revenue", true) || title.contains("money", true) || title.contains("received", true) -> Icons.Filled.Payments
+    title.contains("sales", true) || title.contains("sold", true) -> Icons.Filled.ShoppingCart
+    title.contains("expense", true) -> Icons.Filled.Receipt
+    title.contains("product", true) || title.contains("stock", true) -> Icons.Filled.Inventory2
+    else -> Icons.Filled.BarChart
+}
+
+@Composable
+fun DashboardScreen(api: Api, session: Session, go: (Tab) -> Unit) {
     var data by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
@@ -117,26 +221,72 @@ fun DashboardScreen(api: Api) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(loaded.text("date") + if (loaded.optBoolean("own_only")) " · your own sales only" else "", Modifier.weight(1f))
-                TextButton(onClick = { attempt++ }) { Text("Refresh") }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Brush.horizontalGradient(listOf(Brand.deep, Brand.red))).padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(session.business, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(session.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(session.role, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    }
+                }
+                Image(
+                    painterResource(R.drawable.drinks), contentDescription = null,
+                    Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(Color.White), contentScale = ContentScale.Crop,
+                )
+                Text(
+                    "Welcome back, ${session.name}! ${loaded.text("date")}" + if (loaded.optBoolean("own_only")) " · showing your own sales only" else "",
+                    color = Brand.muted, fontSize = 13.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (session.can("sales.create", "sales.complete")) {
+                        Button(onClick = { go(Tab.Sell) }, shape = RoundedCornerShape(8.dp)) { Icon(Icons.Filled.AddShoppingCart, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("New Sale") }
+                    }
+                    if (session.can("products.view")) {
+                        OutlinedButton(onClick = { go(Tab.Products) }, shape = RoundedCornerShape(8.dp)) { Text("Products") }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { attempt++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = Brand.muted) }
+                }
+                ErrorText(error)
             }
-            ErrorText(error)
         }
         for (section in loaded.list("sections")) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Text(section.text("title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            items(section.list("cards")) { card ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(card.text("title"), style = MaterialTheme.typography.labelLarge)
-                        Text(card.text("value"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(card.text("note"), style = MaterialTheme.typography.bodySmall)
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(section.text("title"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Brand.ink, modifier = Modifier.padding(top = 4.dp)) }
+            itemsIndexed(section.list("cards")) { index, card ->
+                val colours = tiles[index % tiles.size]
+                val hasRows = card.list("rows").isNotEmpty()
+                val shape = RoundedCornerShape(12.dp)
+                Panel(Modifier.let { if (hasRows) it else it.clip(shape).background(Brush.linearGradient(colours)) }, onClick = null, plain = !hasRows) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Box(Modifier.size(42.dp).clip(CircleShape).background(if (hasRows) colours[0] else Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                                Icon(cardIcon(card.text("title")), contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(card.text("title"), color = if (hasRows) Brand.muted else Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+                                Text(card.text("value"), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = if (hasRows) Brand.ink else Color.White)
+                                Text(card.text("note"), fontSize = 12.sp, color = if (hasRows) Brand.muted else Color.White.copy(alpha = 0.85f))
+                            }
+                        }
                         val rows = card.list("rows")
-                        if (rows.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                        rows.take(5).forEach { Figure(it.text("name"), it.text("value")) }
-                        if (rows.size > 5) Text("and ${rows.size - 5} more", style = MaterialTheme.typography.bodySmall)
+                        if (rows.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Brand.line)
+                        rows.take(5).forEach {
+                            Row(Modifier.padding(vertical = 3.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(it.text("name"), fontSize = 13.sp, color = Brand.ink)
+                                    if (it.text("detail").isNotBlank()) Text(it.text("detail"), fontSize = 12.sp, color = Brand.muted)
+                                }
+                                Text(it.text("value"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                        if (rows.size > 5) Text("and ${rows.size - 5} more", fontSize = 12.sp, color = Brand.muted)
                     }
                 }
             }
@@ -148,29 +298,55 @@ fun DashboardScreen(api: Api) {
 fun ProductsScreen(api: Api, session: Session) {
     var search by remember { mutableStateOf("") }
     var lowOnly by remember { mutableStateOf(false) }
+    var category by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(JSONObject()) }
+    val categories = options.list("categories")
 
     Column {
-        Field("Search by name, SKU or barcode", search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = lowOnly, onClick = { lowOnly = !lowOnly }, label = { Text("Low stock") })
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                if (session.can("products.create")) Button(onClick = { adding = true }) { Text("Add product") }
+        SearchBox("Search by name, SKU or barcode", search) { search = it }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = category.isEmpty() && !lowOnly, onClick = { category = ""; lowOnly = false }, label = { Text("All") }, colors = chipColors())
+            FilterChip(selected = lowOnly, onClick = { lowOnly = !lowOnly }, label = { Text("Low stock") }, colors = chipColors())
+            categories.forEach {
+                val id = it.getInt("id").toString()
+                FilterChip(selected = category == id, onClick = { category = if (category == id) "" else id }, label = { Text(it.text("name")) }, colors = chipColors())
             }
         }
-        PagedList(api, "/products", mapOf("q" to search, "status" to if (lowOnly) "low" else ""), refresh, onPage = { options = it }) {
-            ListRow(
-                title = it.text("name"),
-                detail = listOf(it.text("sku"), it.text("category"), "Cost ${it.text("cost")}").filter(String::isNotBlank).joinToString(" · "),
-                figure = it.text("price"),
-                note = "Stock ${it.text("stock")}",
-            )
+        Box(Modifier.weight(1f)) {
+            PagedList(
+                api, "/products", mapOf("q" to search, "status" to if (lowOnly) "low" else "", "category" to category), refresh,
+                onPage = { options = it }, columns = 2,
+            ) { product ->
+                Panel {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box {
+                            ProductPicture(product.text("image").ifBlank { null }, Modifier.fillMaxWidth().height(110.dp))
+                            val low = product.text("stock").trim().let { it == "0" || it.startsWith("0 ") }
+                            if (low) Text("OUT", Modifier.align(Alignment.TopEnd).background(Brand.bad, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(product.text("name"), fontWeight = FontWeight.SemiBold, color = Brand.ink, maxLines = 2, minLines = 2, fontSize = 14.sp)
+                        Text(listOf(product.text("sku"), product.text("category")).filter(String::isNotBlank).joinToString(" · "), fontSize = 11.sp, color = Brand.muted, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(product.text("price"), Modifier.weight(1f), color = Brand.red, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text("Stock ${product.text("stock")}", fontSize = 11.sp, color = Brand.muted)
+                        }
+                    }
+                }
+            }
+            if (session.can("products.create")) {
+                FloatingActionButton(onClick = { adding = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), containerColor = Brand.red, contentColor = Color.White) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add product")
+                }
+            }
         }
     }
     if (adding) AddProduct(api, options, { adding = false }) { adding = false; refresh++ }
 }
+
+@Composable
+private fun chipColors() = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand.red, selectedLabelColor = Color.White)
 
 @Composable
 private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: () -> Unit) {
@@ -192,7 +368,10 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var picture by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picture = it ?: picture }
 
     FormDialog("Add product", "Save", close, busy, onConfirm = {
         busy = true
@@ -211,7 +390,18 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
                         .put("units_per_bulk", JSONArray().put(per))
                         .put("bulk_price", JSONArray().put(bulkPrice))
                 }
-                api.post("/products", body)
+                val created = api.post("/products", body)
+                picture?.let { chosen ->
+                    // The product exists now. If the picture fails the user is told, and can add it again from the website.
+                    try {
+                        val jpeg = shrinkPicture(context, chosen)
+                        api.upload("/products/${created.getJSONObject("data").getInt("id")}/image", "image", jpeg, "product.jpg", "image/jpeg")
+                    } catch (e: ApiError) {
+                        error = "The product was saved, but its picture was not: ${e.message}"
+                        busy = false
+                        return@launch
+                    }
+                }
                 saved()
             } catch (e: ApiError) {
                 error = e.message
@@ -221,6 +411,18 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
     }) {
         ErrorText(error)
         Field("Name", name, { name = it })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(72.dp).clickable { chooser.launch("image/*") }) {
+                val bitmap = remember(picture) { picture?.let { runCatching { shrinkBitmap(context, it, 200) }.getOrNull() } }
+                if (bitmap != null) {
+                    Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                } else {
+                    ProductPicture(null, Modifier.fillMaxSize())
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            TextButton(onClick = { chooser.launch("image/*") }) { Text(if (picture == null) "Add a picture" else "Change picture") }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Field("Barcode", barcode, { barcode = it }, Modifier.weight(1f))
             TextButton(onClick = { scanning = !scanning }) { Text(if (scanning) "Stop" else "Scan") }
@@ -264,7 +466,7 @@ fun SalesScreen(api: Api, printer: Printer) {
     }
 
     Column {
-        Field("Search number, salesman or staff", search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        SearchBox("Search number, salesman or staff", search) { search = it }
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !refunded, onClick = { refunded = false }, label = { Text("Overview") })
             FilterChip(selected = refunded, onClick = { refunded = true }, label = { Text("Refunded") })
@@ -299,7 +501,7 @@ fun CustomersScreen(api: Api, session: Session) {
     var refresh by remember { mutableStateOf(0) }
 
     Column {
-        Field("Search by name, phone or ID", search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        SearchBox("Search by name, phone or ID", search) { search = it }
         if (session.can("customers.create")) {
             Button(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Add salesman") }
         }

@@ -563,7 +563,7 @@ class ProductController extends Controller
     }
 
     /** Saved straight into public/ so no storage link is needed on the server. */
-    private function storeImage(UploadedFile $file, int $businessId): string
+    protected function storeImage(UploadedFile $file, int $businessId): string
     {
         $folder = "uploads/products/{$businessId}";
         $name = Str::random(40).'.'.$file->extension();

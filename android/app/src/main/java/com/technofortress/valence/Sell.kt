@@ -11,6 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,8 +25,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -191,11 +212,14 @@ private fun ProductPicker(till: TillState, data: JSONObject, error: String?, mod
     }
 
     Column(modifier) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                label = { Text("Search or scan barcode") },
+                placeholder = { Text("Search or scan barcode") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, focusedBorderColor = Brand.red),
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 // A plug-in or Bluetooth scanner types the code and presses Enter.
@@ -211,20 +235,32 @@ private fun ProductPicker(till: TillState, data: JSONObject, error: String?, mod
         if (status.isNotBlank()) Text(status, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.SemiBold)
         ErrorText(error)
         val found = remember(till.items, search) { till.items.filter { it.matches(search) } }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(found, key = { "${it.type}-${it.id}" }) { item ->
-                ListRow(
-                    title = item.name,
-                    detail = if (item.type == "service") "Service" else if (soldOut(item)) "Out of stock" else "Stock ${plain(item.stock)} ${item.unit}",
-                    figure = naira(item.price),
-                    onClick = {
-                        when {
-                            soldOut(item) -> status = "${item.name} is out of stock"
-                            item.variants.isNotEmpty() || item.tiers.isNotEmpty() -> choosing = item to null
-                            else -> add(item, null)
-                        }
-                    },
-                )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            gridItems(found, key = { "${it.type}-${it.id}" }) { item ->
+                val out = soldOut(item)
+                Panel(Modifier.alpha(if (out) 0.5f else 1f), onClick = {
+                    when {
+                        out -> status = "${item.name} is out of stock"
+                        item.variants.isNotEmpty() || item.tiers.isNotEmpty() -> choosing = item to null
+                        else -> add(item, null)
+                    }
+                }) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ProductPicture(item.image, Modifier.fillMaxWidth().height(84.dp))
+                        Text(item.name, fontWeight = FontWeight.SemiBold, color = Brand.ink, maxLines = 2, fontSize = 14.sp, minLines = 2)
+                        Text(naira(item.price), color = Brand.red, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (item.type == "service") "Service" else if (out) "Out of stock" else "Stock ${plain(item.stock)} ${item.unit}",
+                            fontSize = 12.sp, color = if (out) Brand.bad else Brand.muted, maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
@@ -329,20 +365,35 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
             }
             items(till.cart, key = { it.key }) { line ->
                 val priced = if (ready) quote?.list("lines")?.getOrNull(till.cart.indexOf(line)) else null
-                Row(Modifier.fillMaxWidth().clickable(enabled = !locked) { editing = line }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(line.name, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${line.quantity} × ${priced?.let { naira(it.optLong("unit_price")) } ?: line.price.ifBlank { null }?.let { "₦$it" } ?: naira(line.listPrice)} · ${line.detail}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Text(priced?.let { naira(it.optLong("line_total")) } ?: "…", fontWeight = FontWeight.Bold)
-                    if (!locked) {
-                        IconButton(onClick = { till.cart = till.cart - line }) { Icon(Icons.Filled.Close, contentDescription = "Remove ${line.name}") }
+                Panel(Modifier.padding(vertical = 5.dp), onClick = if (locked) null else ({ editing = line })) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ProductPicture(line.item.image, Modifier.size(46.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(line.name, fontWeight = FontWeight.SemiBold, color = Brand.ink)
+                                Text(
+                                    "${priced?.let { naira(it.optLong("unit_price")) } ?: line.price.ifBlank { null }?.let { "₦$it" } ?: naira(line.listPrice)} · ${line.detail}",
+                                    style = MaterialTheme.typography.bodySmall, color = Brand.muted,
+                                )
+                            }
+                            Text(priced?.let { naira(it.optLong("line_total")) } ?: "…", fontWeight = FontWeight.Bold, color = Brand.ink)
+                        }
+                        if (!locked) {
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                fun step(by: Double) {
+                                    val next = (line.quantity.toDoubleOrNull() ?: 0.0) + by
+                                    if (next > 0) till.cart = till.cart.map { if (it.key == line.key) it.copy(quantity = plain(next)) else it }
+                                }
+                                FilledTonalIconButton(onClick = { step(-1.0) }, Modifier.size(36.dp)) { Icon(Icons.Filled.Remove, contentDescription = "One less") }
+                                Text(line.quantity, Modifier.widthIn(min = 44.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                FilledTonalIconButton(onClick = { step(1.0) }, Modifier.size(36.dp)) { Icon(Icons.Filled.Add, contentDescription = "One more") }
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { till.cart = till.cart - line }) { Icon(Icons.Filled.Delete, contentDescription = "Remove ${line.name}", tint = Brand.bad) }
+                            }
+                        }
                     }
                 }
-                HorizontalDivider()
             }
             item {
                 if (till.cart.isNotEmpty()) {
@@ -360,14 +411,17 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.background(Color.White).padding(horizontal = 14.dp, vertical = 10.dp)) {
             ErrorText(error)
             if (ready) {
                 val sums = quote!!
                 Figure("Subtotal", naira(sums.optLong("subtotal")))
                 if (sums.optLong("discount") > 0) Figure("Discount", naira(-sums.optLong("discount")))
                 if (sums.optLong("tax") > 0) Figure(sums.text("tax_name"), naira(sums.optLong("tax")))
-                Figure("Total", naira(sums.optLong("total")), true)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text("Total", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(naira(sums.optLong("total")), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = Brand.red)
+                }
                 if (sums.optLong("store_credit_used") > 0) Figure("To pay", naira(sums.optLong("due")), true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,7 +430,7 @@ private fun CartPane(api: Api, session: Session, till: TillState, data: JSONObje
                     if (data.optBoolean("dockets")) OutlinedButton(onClick = { withSalesman { save(true) } }, enabled = ready && !busy) { Text("Docket") }
                 }
                 if (data.optBoolean("canComplete")) {
-                    Button(onClick = { withSalesman { paying = true } }, enabled = ready && !busy, modifier = Modifier.weight(1f)) { Text("Take payment") }
+                    Button(onClick = { withSalesman { paying = true } }, enabled = ready && !busy, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(10.dp)) { Text("Take payment", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                 }
             }
             if (!data.optBoolean("canComplete")) Text("Press Save. The Accountant takes payment and completes it.", style = MaterialTheme.typography.bodySmall)

@@ -40,6 +40,34 @@ class Api(context: Context) {
 
     suspend fun post(path: String, body: JSONObject = JSONObject()) = JSONObject(request("POST", path, body).decodeToString())
 
+    /** Sends one picture as a form upload, the way a browser would. */
+    suspend fun upload(path: String, field: String, bytes: ByteArray, filename: String, mime: String): JSONObject = withContext(Dispatchers.IO) {
+        val boundary = "valence" + System.currentTimeMillis()
+        val connection = URL("${BuildConfig.SERVER_URL}/api/v1$path").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 60_000
+            connection.doOutput = true
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            connection.outputStream.use {
+                it.write("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$filename\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
+                it.write(bytes)
+                it.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val status = connection.responseCode
+            val received = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            if (status >= 400) throw ApiError(explain(status, received.decodeToString()), status)
+            JSONObject(received.decodeToString())
+        } catch (e: IOException) {
+            throw ApiError("Cannot reach the server. Check the internet connection.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun delete(path: String) = JSONObject(request("DELETE", path, null).decodeToString())
 
     private suspend fun request(method: String, path: String, body: JSONObject?): ByteArray = withContext(Dispatchers.IO) {

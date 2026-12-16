@@ -62,7 +62,7 @@ class PosController extends Controller
                 'price' => $p->selling_price,
                 'stock' => (float) $p->stock,
                 'unit' => $p->unit,
-                'image' => $get('product_images') ? $p->image_url : null,
+                'image' => $get('product_images') && $p->image_url ? url($p->image_url) : null,
                 'variants' => $p->has_variants ? $p->variants->map(fn ($v) => [
                     'id' => $v->id, 'label' => $v->label(), 'sku' => $v->sku, 'barcode' => $v->barcode,
                     'price' => $v->selling_price, 'stock' => (float) $v->stock,

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\Settings;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -76,6 +77,22 @@ class ApiTest extends TestCase
     private function cart(string $quantity = '1', array $extra = []): array
     {
         return [['type' => 'product', 'id' => $this->product->id, 'qty' => $quantity] + $extra];
+    }
+
+    public function test_a_picture_added_on_the_phone_is_the_picture_the_website_shows(): void
+    {
+        $this->phone($this->owner);
+        $png = UploadedFile::fake()->image('malt.jpg', 300, 300);
+
+        $answer = $this->post("/api/v1/products/{$this->product->id}/image", ['image' => $png], ['Accept' => 'application/json'])->assertOk();
+
+        $stored = $this->product->fresh()->image_url;
+        $this->assertStringStartsWith("/uploads/products/{$this->owner->business_id}/", $stored);
+        $this->assertSame(url($stored), $answer->json('data.image'));
+        $this->assertFileExists(public_path(ltrim($stored, '/')));
+        @unlink(public_path(ltrim($stored, '/')));
+
+        $this->post("/api/v1/products/{$this->product->id}/image", ['image' => 'x'], ['Accept' => 'application/json'])->assertStatus(422);
     }
 
     public function test_the_app_signs_in_with_the_website_password_and_a_signed_out_key_stops_working(): void

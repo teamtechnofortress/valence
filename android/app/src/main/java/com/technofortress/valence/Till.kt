@@ -27,6 +27,7 @@ data class Item(
     val unit: String,
     val variants: List<Variant>,
     val tiers: List<Tier>,
+    val image: String? = null,
 ) {
     fun matches(search: String): Boolean {
         val wanted = search.trim().lowercase()
@@ -94,6 +95,7 @@ fun parseItems(array: JSONArray?): List<Item> = array?.objects().orEmpty().map {
         variants = json.list("variants").map {
             Variant(it.getInt("id"), it.text("label"), it.text("sku"), it.text("barcode"), it.optLong("price"), it.optDouble("stock", 0.0))
         },
+        image = json.optString("image").takeIf { it.isNotBlank() && it != "null" },
         tiers = json.list("bulk").map { Tier(it.getInt("id"), it.text("unit"), it.getInt("per"), it.optLong("price")) },
     )
 }

@@ -43,6 +43,7 @@ Route::name('api.')->group(function () {
         // Products and customers
         Route::get('/products', [ProductController::class, 'list'])->middleware('permission:products.view')->name('products.index');
         Route::post('/products', [ProductController::class, 'add'])->middleware('permission:products.create')->name('products.store');
+        Route::post('/products/{product}/image', [ProductController::class, 'picture'])->middleware('permission:products.create,products.edit')->whereNumber('product')->name('products.image');
         Route::get('/customers', [CustomerController::class, 'list'])->middleware('permission:customers.view')->name('customers.index');
         Route::post('/customers', [CustomerController::class, 'add'])->middleware('permission:customers.create')->name('customers.store');
         Route::get('/customers/{customer}', [CustomerController::class, 'detail'])->middleware('permission:customers.view')->whereNumber('customer')->name('customers.show');

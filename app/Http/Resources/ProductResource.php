@@ -23,6 +23,7 @@ class ProductResource extends JsonResource
             'cost' => money($this->cost),
             'price' => money($this->selling_price),
             'status' => $this->status,
+            'image' => $this->image_url ? url($this->image_url) : null,
         ];
     }
 }

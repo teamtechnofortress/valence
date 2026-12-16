@@ -15,6 +15,7 @@ class ProductController extends WebProductController
     public function list(Request $request): JsonResponse
     {
         $products = Product::with(['category', 'variants'])->search($request->string('q')->value())
+            ->when($request->integer('category'), fn ($query, $category) => $query->where('category_id', $category))
             ->when($request->query('status') === 'low', fn ($query) => $query->lowStock())
             ->orderBy('name')->orderBy('id')->paginate(25);
 
@@ -28,5 +29,18 @@ class ProductController extends WebProductController
     public function add(Request $request): JsonResponse
     {
         return (new ProductResource($this->createFrom($request)))->response()->setStatusCode(201);
+    }
+
+    /** A picture taken or chosen on the phone. It is the same file the website shows. */
+    public function picture(Request $request, Product $product): JsonResponse
+    {
+        $request->validate(['image' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120']], [
+            'image.uploaded' => 'The picture could not be uploaded. It may be larger than the server allows.',
+            'image.mimes' => 'The picture must be a JPEG, PNG, GIF or WebP file.',
+            'image.max' => 'The picture must be 5MB or smaller.',
+        ]);
+        $product->update(['image_url' => $this->storeImage($request->file('image'), $request->user()->business_id)]);
+
+        return (new ProductResource($product->load('category')))->response();
     }
 }
