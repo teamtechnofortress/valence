@@ -3,50 +3,51 @@
 @section('content')
 @php $value = fn ($key) => $filters[$key] ?? ''; @endphp
 <div class="page-head">
-  <h1>Invoices</h1>
-  <div class="head-actions">@can('settings.edit')<a class="btn" href="{{ route('invoices.accounts') }}">Payment Accounts</a>@endcan @can('invoices.create')<a class="btn primary" href="{{ route('invoices.create') }}">Create Invoice</a>@endcan</div>
+  <div><h1>Invoices</h1><p class="muted" style="margin:2px 0 0">Bill a customer, then mark it paid to complete the sale automatically.</p></div>
+  <div class="head-actions">@can('settings.edit')<a class="btn" href="{{ route('invoices.accounts') }}">Payment Accounts</a>@endcan @can('invoices.create')<a class="btn primary" href="{{ route('invoices.create') }}">+ New Invoice</a>@endcan</div>
 </div>
 
-<div class="grid g4 stat-cards">
-  <div class="card"><div class="stat-label">Total invoices</div><div class="stat" data-figure="count">{{ $stats['count'] }}</div></div>
-  <div class="card"><div class="stat-label">Total value</div><div class="stat" data-figure="value">{{ money($stats['value']) }}</div><div class="small muted">Paid or sent out, less returns</div></div>
-  <div class="card"><div class="stat-label">Unpaid</div><div class="stat" data-figure="pending">{{ $stats['pending'] }}</div></div>
-  <div class="card"><div class="stat-label">Overdue</div><div class="stat" data-figure="overdue">{{ $stats['overdue'] }}</div></div>
-  <div class="card"><div class="stat-label">Paid</div><div class="stat" data-figure="paid">{{ $stats['paid'] }}</div></div>
+<div class="grid g4 inv-stats">
+  <div class="card c1"><div class="stat-label">Total invoices</div><div class="stat" data-figure="count">{{ $stats['count'] }}</div></div>
+  <div class="card c2"><div class="stat-label">Unpaid / open</div><div class="stat" data-figure="open">{{ $stats['pending'] + $stats['overdue'] }}</div>@if($stats['overdue'])<div class="small muted">{{ $stats['overdue'] }} overdue</div>@endif</div>
+  <div class="card c3"><div class="stat-label">Outstanding</div><div class="stat" data-figure="outstanding">{{ money($stats['outstanding']) }}</div></div>
+  <div class="card c4"><div class="stat-label">Paid value</div><div class="stat" data-figure="value">{{ money($stats['value']) }}</div></div>
 </div>
 
-<div class="tabs">
-  @foreach($tabs as $key => $label)<a class="tab {{ $tab === $key ? 'active' : '' }}" href="{{ route('invoices.index', ['tab' => $key] + $filters) }}">{{ $label }}</a>@endforeach
-</div>
-
-<form class="card filters" method="GET" action="{{ route('invoices.index') }}">
-  <input type="hidden" name="tab" value="{{ $tab }}">
-  <div><label for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ $value('from') }}"></div>
-  <div><label for="f-to">To</label><input type="date" id="f-to" name="to" value="{{ $value('to') }}"></div>
-  <div style="width:130px"><label for="f-min">Min ₦</label><input type="text" inputmode="decimal" id="f-min" name="min" value="{{ $value('min') }}"></div>
-  <div style="width:130px"><label for="f-max">Max ₦</label><input type="text" inputmode="decimal" id="f-max" name="max" value="{{ $value('max') }}"></div>
-  <button class="btn">Filter</button>
-  @if($filters)<a class="btn" href="{{ route('invoices.index', ['tab' => $tab]) }}">Reset</a>@endif
+<form class="inv-search" method="GET" action="{{ route('invoices.index') }}">
+  <div class="inv-search-row">
+    <input type="text" name="q" value="{{ $search }}" placeholder="Search invoice # or customer…" aria-label="Search invoice number or customer">
+    <select name="tab" aria-label="Status">@foreach($tabs as $key => $label)<option value="{{ $key }}" @selected($tab === $key)>{{ $key === 'all' ? 'All statuses' : $label }}</option>@endforeach</select>
+    <button class="btn primary">Filter</button>
+    @if($filters || $search !== '' || $tab !== 'all')<a class="btn" href="{{ route('invoices.index') }}">Reset</a>@endif
+  </div>
+  <details @if($filters) open @endif><summary class="small muted">More filters: date and amount</summary>
+    <div class="card filters">
+      <div><label for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ $value('from') }}"></div>
+      <div><label for="f-to">To</label><input type="date" id="f-to" name="to" value="{{ $value('to') }}"></div>
+      <div style="width:130px"><label for="f-min">Min ₦</label><input type="text" inputmode="decimal" id="f-min" name="min" value="{{ $value('min') }}"></div>
+      <div style="width:130px"><label for="f-max">Max ₦</label><input type="text" inputmode="decimal" id="f-max" name="max" value="{{ $value('max') }}"></div>
+    </div>
+  </details>
 </form>
 
-<div class="card table-scroll credit-list">
+<div class="card table-scroll credit-list inv-list">
   <table>
-    <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="right">Total</th><th class="right">Still owed</th><th>Due</th><th>Delivery note</th><th>Status</th></tr></thead>
+    <thead><tr><th>Invoice #</th><th>Customer</th><th>Total</th><th>Status</th><th>Due</th><th>Created</th><th>Actions</th></tr></thead>
     <tbody>
     @forelse($invoices as $invoice)
-      @php [$tone, $word] = $invoice->state($today); @endphp
+      @php [$tone, $word] = $invoice->state($today); $total = $invoice->sale ? $invoice->sale->netTotal() : $invoice->quoted_total; @endphp
       <tr>
-        <td><a href="{{ route('invoices.show', $invoice) }}"><b>{{ $invoice->number }}</b></a></td>
-        <td>{{ fmt_date($invoice->invoice_date->toDateString().' 12:00') }}</td>
-        <td>{{ $invoice->buyerName() }}</td>
-        <td class="right">{{ $invoice->sale ? money($invoice->sale->netTotal()) : ($invoice->quoted_total !== null ? money($invoice->quoted_total) : '—') }}</td>
-        <td class="right">{{ $invoice->sale ? money($invoice->sale->credit?->outstanding() ?? 0) : ($invoice->quoted_total !== null ? money($invoice->quoted_total) : '—') }}</td>
+        <td><b>{{ $invoice->number }}</b></td>
+        <td>{{ $invoice->buyerName() }}<div class="small muted">via {{ $invoice->order_channel }}</div></td>
+        <td class="inv-total">{{ $total === null ? '—' : money($total) }}</td>
+        <td><span class="badge {{ $word === 'Unpaid' ? 'unpaid' : $tone }}">{{ $word }}</span></td>
         <td>{{ fmt_date($invoice->due_date->toDateString().' 12:00') }}</td>
-        <td>@if($invoice->deliveryNote)<a href="{{ route('delivery-notes.show', $invoice->deliveryNote) }}">{{ $invoice->deliveryNote->number }}</a>@else — @endif</td>
-        <td><span class="badge {{ $tone }}">{{ $word }}</span></td>
+        <td>{{ fmt_date($invoice->invoice_date->toDateString().' 12:00') }}</td>
+        <td><a class="btn sm view" href="{{ route('invoices.show', $invoice) }}">View</a></td>
       </tr>
     @empty
-      <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">{{ $filters || $tab !== 'all' ? 'No invoices here.' : 'No invoices yet.' }}</td></tr>
+      <tr><td colspan="7" class="muted" style="text-align:center;padding:24px">{{ $filters || $search !== '' || $tab !== 'all' ? 'No invoices here.' : 'No invoices yet.' }}</td></tr>
     @endforelse
     </tbody>
   </table>

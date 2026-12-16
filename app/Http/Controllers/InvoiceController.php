@@ -44,9 +44,13 @@ class InvoiceController extends Controller
             return redirect()->route('invoices.index')->withErrors($validator);
         }
         $today = $this->invoicing->today($request->user()->business_id);
+        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $like = '%'.addcslashes($search, '%_\\').'%';
 
         $invoices = Invoice::with(['customer', 'sale.credit', 'deliveryNote'])
             ->when($tab !== 'all', fn (Builder $q) => $q->inState($tab, $today))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('number', 'like', $like)
+                ->orWhere('buyer_name', 'like', $like)->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $like))))
             ->when($filters['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '>=', $d))
             ->when($filters['to'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '<=', $d))
             ->when($filters['min'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '>=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '>=', Money::parse($v)))))
@@ -62,13 +66,18 @@ class InvoiceController extends Controller
             'tab' => $tab,
             'tabs' => self::TABS,
             'filters' => $filters,
+            'search' => $search,
             'today' => $today,
             'stats' => [
                 'count' => Invoice::count(),
-                'value' => $value(null),
+                'value' => $value('paid'),
                 'pending' => Invoice::inState('pending', $today)->count(),
                 'overdue' => Invoice::inState('overdue', $today)->count(),
                 'paid' => Invoice::inState('paid', $today)->count(),
+                // Asked for and not yet received: new invoices in full, older credit ones by what is left.
+                'outstanding' => (int) Invoice::whereNull('sale_id')->sum('quoted_total')
+                    + (int) Invoice::with('sale.credit')->whereHas('sale', fn ($s) => $s->where('status', 'completed'))->get()
+                        ->sum(fn (Invoice $i) => $i->sale->credit?->outstanding() ?? 0),
             ],
         ]);
     }

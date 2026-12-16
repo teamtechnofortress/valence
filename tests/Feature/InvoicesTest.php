@@ -157,7 +157,7 @@ class InvoicesTest extends TestCase
                 ->assertSee('4 Allen Avenue')->assertSee('Malt 33cl')->assertSee('Crate of 24');
         }
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee($note->number);
-        $this->signedIn($this->owner)->get('/invoices')->assertSee($invoice->number)->assertSee($note->number);
+        $this->signedIn($this->owner)->get('/invoices')->assertSee($invoice->number)->assertSee('via WhatsApp');
     }
 
     public function test_no_address_means_collected_at_the_warehouse(): void
@@ -183,7 +183,7 @@ class InvoicesTest extends TestCase
 
         $this->pay($invoice, '8275');
         $this->assertSame('Paid', $this->wording($invoice));
-        $this->assertSame(['count' => 1, 'value' => self::TOTAL, 'pending' => 0, 'overdue' => 0, 'paid' => 1], $this->stats());
+        $this->assertSame(['count' => 1, 'value' => self::TOTAL, 'pending' => 0, 'overdue' => 0, 'paid' => 1, 'outstanding' => 0], $this->stats());
         $this->assertSame(192.0, $this->stock(), 'paying moves no stock');
     }
 
@@ -225,7 +225,7 @@ class InvoicesTest extends TestCase
         $this->assertNull($this->note($invoice));
         $this->assertSame(0, Sale::withoutGlobalScope('business')->count());
         $this->assertSame(0, Credit::withoutGlobalScope('business')->count());
-        $this->assertSame(['count' => 1, 'value' => 0, 'pending' => 1, 'overdue' => 0, 'paid' => 0], $this->stats());
+        $this->assertSame(['count' => 1, 'value' => 0, 'pending' => 1, 'overdue' => 0, 'paid' => 0, 'outstanding' => self::TOTAL], $this->stats());
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertOk()->assertSee('₦18,275.00')->assertSee('Mark as Paid');
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('₦18,275.00')->assertDontSee('DRAFT');
 
@@ -275,7 +275,10 @@ class InvoicesTest extends TestCase
         $this->assertSame([$open->id], $list('from=2026-12-12'));
         $this->assertSame([$paid->id], $list('min=500&max=1000'));
         $this->assertSame([$late->id], $list('max=500'));
-        $this->assertSame(['count' => 3, 'value' => 86000, 'pending' => 1, 'overdue' => 1, 'paid' => 1], $this->stats());
+        $this->assertSame(['count' => 3, 'value' => 86000, 'pending' => 1, 'overdue' => 1, 'paid' => 1, 'outstanding' => 43000 + self::TOTAL], $this->stats());
+        $this->assertSame([$late->id], $list('q='.$late->number));
+        $this->assertSame([$late->id, $paid->id, $open->id], $list('q=nkechi'));
+        $this->assertSame([], $list('q=nobody'));
         $this->signedIn($this->owner)->get('/invoices?min=abc')->assertRedirect('/invoices');
     }
 

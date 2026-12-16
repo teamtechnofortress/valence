@@ -223,3 +223,16 @@ body.lg{margin:0;min-height:100vh;display:flex;align-items:center;justify-conten
 .sidebar .nav-count{color:#fff}
 .sidebar .me{color:rgba(255,255,255,.75)}
 @media(max-width:900px){.sidebar.open{box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}}
+
+/* Invoice list */
+.inv-stats .card{position:relative;overflow:hidden;padding-top:22px}
+.inv-stats .card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px}
+.inv-stats .c1::before{background:linear-gradient(90deg,#f4330b,#ff7043)}.inv-stats .c2::before{background:linear-gradient(90deg,#ffc400,#ff8a00)}
+.inv-stats .c3::before{background:linear-gradient(90deg,#007bff,#6f42c1)}.inv-stats .c4::before{background:linear-gradient(90deg,#1e9e4a,#20c997)}
+.inv-search{margin:4px 0 14px}.inv-search-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.inv-search-row input[type=text]{flex:1;min-width:200px;margin:0}.inv-search-row select{width:auto;margin:0}
+.inv-search details{margin-top:8px}.inv-search summary{cursor:pointer}
+.inv-list td,.inv-list th{padding-top:14px;padding-bottom:14px;vertical-align:middle}
+.inv-total{font-weight:700;color:var(--primary)}
+.badge.unpaid{background:#fff3cd;color:#7a5b00}
+.btn.view{background:#007bff;border-color:#007bff;color:#fff;font-weight:600}.btn.view:hover{background:#0069d9}
