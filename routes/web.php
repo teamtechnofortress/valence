@@ -215,12 +215,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/invoices', [InvoiceController::class, 'index'])->middleware('permission:invoices.view')->name('invoices.index');
         Route::get('/invoices/create', [InvoiceController::class, 'create'])->middleware('permission:invoices.create')->name('invoices.create');
         Route::post('/invoices', [InvoiceController::class, 'store'])->middleware('permission:invoices.create')->name('invoices.store');
-        Route::post('/invoices/authorization-code', [InvoiceController::class, 'sendCode'])->middleware(['permission:invoices.create', 'throttle:5,1'])->name('invoices.code');
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->middleware('permission:invoices.view')->whereNumber('invoice')->name('invoices.show');
         Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->middleware('permission:invoices.view')->whereNumber('invoice')->name('invoices.print');
         Route::get('/invoices/{invoice}/edit', [InvoiceController::class, 'edit'])->middleware('permission:invoices.edit')->whereNumber('invoice')->name('invoices.edit');
         Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->middleware('permission:invoices.edit')->whereNumber('invoice')->name('invoices.update');
-        Route::post('/invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->middleware('permission:invoices.create')->whereNumber('invoice')->name('invoices.issue');
+        Route::post('/invoices/{invoice}/paid', [InvoiceController::class, 'paid'])->middleware('permission:invoices.create')->whereNumber('invoice')->name('invoices.paid');
         Route::post('/invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->middleware('permission:invoices.edit')->whereNumber('invoice')->name('invoices.cancel');
         Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->middleware('permission:invoices.delete')->whereNumber('invoice')->name('invoices.destroy');
 

@@ -50,15 +50,19 @@ class DeliveriesTest extends TestCase
             'order_channel' => 'Phone',
             'due_date' => '2026-12-10',
             'delivery_address' => '4 Allen Avenue',
-            'action' => 'issue',
         ], $over));
     }
 
-    private function invoice(array $over = []): Invoice
+    private function invoice(array $over = [], bool $pay = true): Invoice
     {
         $this->send($over)->assertSessionHasNoErrors()->assertRedirect();
 
-        return Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail();
+        $invoice = Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail();
+        if ($pay) {
+            $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
+        }
+
+        return $invoice->fresh();
     }
 
     private function delivery(Invoice $invoice): ?Delivery
@@ -217,10 +221,10 @@ class DeliveriesTest extends TestCase
 
     public function test_a_draft_remembers_its_driver(): void
     {
-        $draft = $this->invoice(['action' => 'draft', 'driver_id' => $this->tunde->id]);
+        $draft = $this->invoice(['driver_id' => $this->tunde->id], false);
         $this->assertSame(0, Delivery::withoutGlobalScope('business')->count());
 
-        $this->post("/invoices/{$draft->id}/issue")->assertSessionHasNoErrors();
+        $this->post("/invoices/{$draft->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
 
         $delivery = $this->delivery($draft->fresh());
         $this->assertSame($this->tunde->id, $delivery->driver_id);
@@ -229,9 +233,9 @@ class DeliveriesTest extends TestCase
 
     public function test_cancelling_the_invoice_closes_the_delivery(): void
     {
-        $invoice = $this->invoice(['driver_id' => $this->musa->id]);
+        $invoice = $this->invoiceOnCredit($this->invoice(['driver_id' => $this->musa->id], false), $this->owner);
         $delivery = $this->delivery($invoice);
-        $this->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasNoErrors();
 
         $this->mark($delivery, 'out')->assertSessionHasErrors('status');
         $this->get('/deliveries?status=cancelled')->assertOk()->assertSee($invoice->number);

@@ -21,16 +21,16 @@
     <a class="btn" href="{{ route('invoices.index') }}">Back</a>
     <a class="btn" href="{{ route('invoices.print', $invoice) }}" target="_blank">Print / PDF</a>
     @include('partials.share', ['pdf' => route('invoices.print', $invoice).'?pdf=1', 'name' => 'Invoice '.$invoice->number.'.pdf', 'text' => $share, 'phone' => $invoice->buyerPhone()])
-    @if($user->hasPermission('invoices.edit') && ($invoice->isDraft() || $live))<a class="btn" href="{{ route('invoices.edit', $invoice) }}">Edit</a>@endif
+    @if($user->hasPermission('invoices.edit') && ($invoice->isAwaitingPayment() || $live))<a class="btn" href="{{ route('invoices.edit', $invoice) }}">Edit</a>@endif
   </div>
 </div>
 
-@if($problem)<div class="banner error">This draft cannot be issued: {{ $problem }}</div>@endif
+@if($problem)<div class="banner error">This invoice cannot be marked as paid: {{ $problem }}</div>@endif
 
 <div class="grid g2">
   <div class="card"><table><tbody>
     <tr><td class="muted">{{ $invoice->isOneTime() ? 'One-time customer' : \App\Models\Customer::TYPES[$invoice->customer->type] }}</td><td>@if($invoice->isOneTime()){{ $invoice->buyerName() }}{{ $invoice->buyerPhone() ? ' · '.$invoice->buyerPhone() : '' }}@else @can('customers.view')<a href="{{ route('customers.show', $invoice->customer_id) }}">{{ $invoice->customer->name }}</a>@else{{ $invoice->customer->name }}@endcan @endif</td></tr>
-    <tr><td class="muted">Invoice date</td><td>{{ $invoice->isDraft() ? 'Set when issued' : $day($invoice->invoice_date) }}</td></tr>
+    <tr><td class="muted">Invoice date</td><td>{{ $day($invoice->invoice_date) }}</td></tr>
     <tr><td class="muted">Due</td><td>{{ $day($invoice->due_date) }}</td></tr>
     <tr><td class="muted">Order channel</td><td>{{ $invoice->order_channel }}</td></tr>
     <tr><td class="muted">Created by</td><td>{{ $invoice->user->name }}</td></tr>
@@ -40,7 +40,7 @@
     <tr><td class="muted">Delivery note</td><td>
       @if($note)<a href="{{ route('delivery-notes.show', $note) }}"><b>{{ $note->number }}</b></a>
       @elseif($live && $user->hasPermission('invoices.create'))<form method="POST" action="{{ route('delivery-notes.store', $invoice) }}">@csrf<button class="btn sm">New delivery note</button></form>
-      @elseif($invoice->isDraft()) Raised when the invoice is issued
+      @elseif($invoice->isAwaitingPayment()) Raised when the invoice is paid
       @else — @endif</td></tr>
     <tr><td class="muted">Deliver to</td><td>{{ ($note ? $note->delivery_address : $invoice->delivery_address) ?: 'Collected at the warehouse' }}</td></tr>
     @if($sale)
@@ -58,7 +58,7 @@
   <h2>Items</h2>
   @include('invoices._lines')
   @if($invoice->customer_id)@include('crates._owed', ['customerId' => $invoice->customer_id])@endif
-  @if($invoice->isDraft())<p class="help">Prices are taken on the day the invoice is issued.</p>@endif
+  @if($invoice->isAwaitingPayment())<p class="help">Nothing has left stock yet. These prices stay as agreed when it is paid.</p>@endif
 </div>
 
 @if($sale?->credit?->payments->isNotEmpty())
@@ -81,15 +81,14 @@
 
 @if($instructions)<div class="card"><h2>Payment instructions</h2><div style="white-space:pre-line">{{ $instructions }}</div></div>@endif
 
-@if($invoice->isDraft() && ! $problem && $user->hasPermission('invoices.create'))
-<form class="card" style="max-width:620px" method="POST" action="{{ route('invoices.issue', $invoice) }}">@csrf
-  <h2>Issue this invoice</h2>
-  <p class="help">The drinks leave stock, the customer owes the money and a delivery note is raised.</p>
-  @if($needsCode)
-    <label for="auth_code">Authorization code <span class="req">*</span></label>
-    <div class="invoice-row"><input type="text" id="auth_code" name="auth_code" required maxlength="10" autocomplete="off"><button class="btn sm" formaction="{{ route('invoices.code') }}" formnovalidate>Email me a code</button></div>
-  @endif
-  <div class="actions"><button class="btn primary">Issue Invoice</button></div>
+@if($invoice->isAwaitingPayment() && ! $problem && $user->hasPermission('invoices.create'))
+<form class="card" style="max-width:620px" method="POST" action="{{ route('invoices.paid', $invoice) }}" onsubmit="return confirm('Has {{ $invoice->number }} been paid in full?')">@csrf
+  <h2>Mark as Paid</h2>
+  <p class="help">Press this only after the customer has paid {{ $sums ? money($sums['total']) : '' }} in full. The drinks then leave stock, the money is recorded and a delivery note is raised.</p>
+  <label for="method">Paid by <span class="req">*</span></label>
+  <select id="method" name="method" required><option value="">Choose how they paid</option>@foreach($methods as $method)<option @selected(old('method') === $method)>{{ $method }}</option>@endforeach</select>
+  @error('method')<p class="err">{{ $message }}</p>@enderror
+  <div class="actions"><button class="btn primary">Mark as Paid</button></div>
 </form>
 @endif
 

@@ -7,7 +7,6 @@ use App\Models\Driver;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
-use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
 use App\Services\DocumentPdf;
 use App\Services\InvoiceAccounts;
@@ -26,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 /** Invoices — /invoices (spec Section 8). */
 class InvoiceController extends Controller
 {
-    private const TABS = ['all' => 'All', 'pending' => 'Pending', 'overdue' => 'Overdue', 'paid' => 'Paid', 'draft' => 'Draft'];
+    private const TABS = ['all' => 'All', 'pending' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid'];
 
     public function __construct(private Invoicing $invoicing, private Checkout $checkout, private Settings $settings) {}
 
@@ -46,13 +45,12 @@ class InvoiceController extends Controller
         }
         $today = $this->invoicing->today($request->user()->business_id);
 
-        // A draft has no total yet, so the amount filter only matches issued invoices.
         $invoices = Invoice::with(['customer', 'sale.credit', 'deliveryNote'])
             ->when($tab !== 'all', fn (Builder $q) => $q->inState($tab, $today))
             ->when($filters['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '>=', $d))
             ->when($filters['to'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '<=', $d))
-            ->when($filters['min'] ?? null, fn (Builder $q, $v) => $q->whereHas('sale', fn ($s) => $s->where('total', '>=', Money::parse($v))))
-            ->when($filters['max'] ?? null, fn (Builder $q, $v) => $q->whereHas('sale', fn ($s) => $s->where('total', '<=', Money::parse($v))))
+            ->when($filters['min'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '>=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '>=', Money::parse($v)))))
+            ->when($filters['max'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '<=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '<=', Money::parse($v)))))
             ->orderByDesc('id')->paginate(25)->withQueryString();
 
         $value = fn (?string $state) => (int) DB::table('sales')
@@ -75,29 +73,27 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function create(Request $request, AuthorizationCodes $codes)
+    public function create(Request $request)
     {
         $today = $this->invoicing->today($request->user()->business_id);
 
         // The client's customers pay when the drinks arrive, so an invoice falls due the same day unless changed.
         $invoice = new Invoice(['order_channel' => 'Phone', 'due_date' => $today]);
 
-        return view('invoices.form', $this->formData($request, $invoice, $today) + ['needsCode' => $codes->required($request->user(), 'credit_sale')]);
+        return view('invoices.form', $this->formData($request, $invoice, $today));
     }
 
     public function store(Request $request)
     {
-        $draft = $request->input('action') === 'draft';
-        $data = $this->input($request);
-        $invoice = $this->invoicing->create($request->user(), $data, $draft);
+        $invoice = $this->invoicing->create($request->user(), $this->input($request));
 
-        return redirect()->route('invoices.show', $invoice)->with('success', $this->created($invoice));
+        return redirect()->route('invoices.show', $invoice)->with('success', "Invoice {$invoice->number} created. Nothing leaves stock until it is marked as paid.");
     }
 
-    public function show(Request $request, Invoice $invoice, AuthorizationCodes $codes)
+    public function show(Request $request, Invoice $invoice)
     {
         return view('invoices.show', $this->document($request, $invoice) + [
-            'needsCode' => $codes->required($request->user(), 'credit_sale'),
+            'methods' => $this->invoicing->paymentMethods($request->user()->business_id),
         ]);
     }
 
@@ -111,11 +107,11 @@ class InvoiceController extends Controller
 
     public function edit(Request $request, Invoice $invoice)
     {
-        if (! $invoice->isDraft() && ! $invoice->isLive()) {
+        if (! $invoice->isAwaitingPayment() && ! $invoice->isLive()) {
             return redirect()->route('invoices.show', $invoice)->with('error', 'This invoice is closed and can no longer be edited.');
         }
 
-        return view('invoices.form', $this->formData($request, $invoice, $this->invoicing->today($request->user()->business_id)) + ['needsCode' => false]);
+        return view('invoices.form', $this->formData($request, $invoice, $this->invoicing->today($request->user()->business_id)));
     }
 
     public function update(Request $request, Invoice $invoice)
@@ -125,12 +121,13 @@ class InvoiceController extends Controller
         return redirect()->route('invoices.show', $invoice)->with('success', 'Saved.');
     }
 
-    public function issue(Request $request, Invoice $invoice)
+    public function paid(Request $request, Invoice $invoice)
     {
-        $request->validate(['auth_code' => ['nullable', 'string', 'max:10']]);
-        $invoice = $this->invoicing->issue($request->user(), $invoice, $request->input('auth_code'));
+        $v = $request->validate(['method' => ['required', 'string', 'max:60']], ['method.required' => 'Choose how the customer paid.']);
+        $invoice = $this->invoicing->markPaid($request->user(), $invoice, $v['method']);
+        $note = $invoice->deliveryNote()->first();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', $this->created($invoice));
+        return redirect()->route('invoices.show', $invoice)->with('success', "{$invoice->number} marked as paid. The drinks have left stock".($note ? " and delivery note {$note->number} was raised." : '.'));
     }
 
     public function cancel(Request $request, Invoice $invoice)
@@ -148,25 +145,7 @@ class InvoiceController extends Controller
         return redirect()->route('invoices.index')->with('success', "{$invoice->number} deleted.");
     }
 
-    public function sendCode(Request $request, AuthorizationCodes $codes)
-    {
-        $codes->issue($request->user(), 'credit_sale');
-
-        return back()->withInput()->with('success', 'Code emailed. It works for 15 minutes.');
-    }
-
     // ---- helpers ---------------------------------------------------------------
-
-    /** Spec: the banner names the delivery note that was raised. */
-    private function created(Invoice $invoice): string
-    {
-        if ($invoice->isDraft()) {
-            return "Draft {$invoice->number} saved. Nothing has left stock yet.";
-        }
-        $note = $invoice->deliveryNote()->first();
-
-        return "Invoice {$invoice->number} created".($note ? " and delivery note {$note->number} raised." : '. Delivery notes are switched off in Settings.');
-    }
 
     /** Everything the detail page and the printed invoice show. */
     private function document(Request $request, Invoice $invoice): array
@@ -175,9 +154,9 @@ class InvoiceController extends Controller
         $invoice->load(['customer', 'user', 'store', 'deliveryNote', 'sale.delivery.driver', 'sale.items', 'sale.credit.payments', 'sale.payments', 'sale.returns']);
 
         $problem = null;
-        if ($invoice->isDraft()) {
+        if ($invoice->isAwaitingPayment()) {
             try {
-                $quote = $this->checkout->quote($user, $invoice->draft_items, $invoice->discount_percent, $invoice->customer_id);
+                $quote = $invoice->quote ?? $this->checkout->quote($user, $invoice->draft_items, $invoice->discount_percent, $invoice->customer_id);
             } catch (ValidationException $e) {
                 $quote = null;
                 $problem = collect($e->errors())->flatten()->first();
@@ -245,7 +224,7 @@ class InvoiceController extends Controller
 
     private function input(Request $request, ?Invoice $editing = null): array
     {
-        $full = ! $editing || $editing->isDraft(); // an issued invoice only takes channel, due date, account and notes
+        $full = ! $editing || $editing->isAwaitingPayment(); // a paid or sent-out invoice only takes channel, due date, account and notes
 
         $v = $request->validate([
             'order_channel' => ['required', Rule::in(config('wholesale.order_channels'))],
@@ -260,7 +239,6 @@ class InvoiceController extends Controller
             'buyer_address' => ['nullable', 'string', 'max:500'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'terms' => ['nullable', 'string', 'max:500'],
-            'auth_code' => ['nullable', 'string', 'max:10'],
             'driver_id' => ['nullable', 'integer'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
             'items' => ['required', 'array', 'max:200'],
@@ -286,6 +264,6 @@ class InvoiceController extends Controller
             }
         }
 
-        return $v + ['notes' => null, 'delivery_address' => null, 'terms' => null, 'auth_code' => null, 'token' => ''];
+        return $v + ['notes' => null, 'delivery_address' => null, 'terms' => null, 'token' => ''];
     }
 }

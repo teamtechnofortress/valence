@@ -9,8 +9,8 @@
 
 <div class="grid g4 stat-cards">
   <div class="card"><div class="stat-label">Total invoices</div><div class="stat" data-figure="count">{{ $stats['count'] }}</div></div>
-  <div class="card"><div class="stat-label">Total value</div><div class="stat" data-figure="value">{{ money($stats['value']) }}</div><div class="small muted">Issued, less anything returned</div></div>
-  <div class="card"><div class="stat-label">Pending</div><div class="stat" data-figure="pending">{{ $stats['pending'] }}</div></div>
+  <div class="card"><div class="stat-label">Total value</div><div class="stat" data-figure="value">{{ money($stats['value']) }}</div><div class="small muted">Paid or sent out, less returns</div></div>
+  <div class="card"><div class="stat-label">Unpaid</div><div class="stat" data-figure="pending">{{ $stats['pending'] }}</div></div>
   <div class="card"><div class="stat-label">Overdue</div><div class="stat" data-figure="overdue">{{ $stats['overdue'] }}</div></div>
   <div class="card"><div class="stat-label">Paid</div><div class="stat" data-figure="paid">{{ $stats['paid'] }}</div></div>
 </div>
@@ -39,8 +39,8 @@
         <td><a href="{{ route('invoices.show', $invoice) }}"><b>{{ $invoice->number }}</b></a></td>
         <td>{{ fmt_date($invoice->invoice_date->toDateString().' 12:00') }}</td>
         <td>{{ $invoice->buyerName() }}</td>
-        <td class="right">{{ $invoice->sale ? money($invoice->sale->netTotal()) : '—' }}</td>
-        <td class="right">{{ $invoice->sale ? money($invoice->sale->credit?->outstanding() ?? 0) : '—' }}</td>
+        <td class="right">{{ $invoice->sale ? money($invoice->sale->netTotal()) : ($invoice->quoted_total !== null ? money($invoice->quoted_total) : '—') }}</td>
+        <td class="right">{{ $invoice->sale ? money($invoice->sale->credit?->outstanding() ?? 0) : ($invoice->quoted_total !== null ? money($invoice->quoted_total) : '—') }}</td>
         <td>{{ fmt_date($invoice->due_date->toDateString().' 12:00') }}</td>
         <td>@if($invoice->deliveryNote)<a href="{{ route('delivery-notes.show', $invoice->deliveryNote) }}">{{ $invoice->deliveryNote->number }}</a>@else — @endif</td>
         <td><span class="badge {{ $tone }}">{{ $word }}</span></td>

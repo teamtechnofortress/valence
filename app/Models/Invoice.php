@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * An invoice is the paper for a sale on credit. A draft has no sale yet, so it has moved nothing.
+ * A request for payment. Until it is paid it has no sale, so it has moved no stock and no money.
  * Whether it is paid, overdue or cancelled is read from the sale and its debt, never stored twice.
  */
 class Invoice extends Model
@@ -19,7 +19,7 @@ class Invoice extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['invoice_date' => 'date', 'due_date' => 'date', 'draft_items' => 'array'];
+    protected $casts = ['invoice_date' => 'date', 'due_date' => 'date', 'draft_items' => 'array', 'quote' => 'array', 'quoted_total' => 'integer'];
 
     /** Typed in on this invoice only, not a saved customer. */
     public function isOneTime(): bool
@@ -42,7 +42,7 @@ class Invoice extends Model
         return $this->isOneTime() ? $this->buyer_address : $this->customer->address;
     }
 
-    public function isDraft(): bool
+    public function isAwaitingPayment(): bool
     {
         return $this->sale_id === null;
     }
@@ -50,7 +50,7 @@ class Invoice extends Model
     /** Issued, and the sale behind it has not been refunded, returned or cancelled. */
     public function isLive(): bool
     {
-        return ! $this->isDraft() && $this->sale->status === 'completed';
+        return ! $this->isAwaitingPayment() && $this->sale->status === 'completed';
     }
 
     /**
@@ -60,27 +60,26 @@ class Invoice extends Model
     public function state(string $today): array
     {
         return match (true) {
-            $this->isDraft() => ['off', 'Draft'],
+            $this->isAwaitingPayment() => $this->due_date->toDateString() < $today ? ['bad', 'Overdue'] : ['plan', 'Unpaid'],
             $this->sale->status !== 'completed' => ['bad', ucfirst($this->sale->status)],
             ($this->sale->credit?->outstanding() ?? 0) === 0 => ['ok', 'Paid'],
             $this->due_date->toDateString() < $today => ['bad', 'Overdue'],
-            default => ['plan', 'Pending'],
+            default => ['plan', 'Unpaid'],
         };
     }
 
-    /** The same rules as state(), for tabs and counts: draft | pending | overdue | paid. */
+    /** The same rules as state(), for tabs and counts: pending | overdue | paid. */
     public function scopeInState(Builder $query, string $state, string $today): Builder
     {
-        if ($state === 'draft') {
-            return $query->whereNull('sale_id');
+        $live = fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('status', 'completed'));
+        if ($state === 'paid') {
+            return $live($query)->whereDoesntHave('sale.credit', fn ($c) => $c->owing());
         }
-        $live = $query->whereHas('sale', fn ($s) => $s->where('status', 'completed'));
+        $when = $state === 'overdue' ? '<' : '>=';
 
-        return match ($state) {
-            'paid' => $live->whereDoesntHave('sale.credit', fn ($c) => $c->owing()),
-            'overdue' => $live->whereHas('sale.credit', fn ($c) => $c->owing()->whereDate('due_date', '<', $today)),
-            'pending' => $live->whereHas('sale.credit', fn ($c) => $c->owing()->whereDate('due_date', '>=', $today)),
-        };
+        return $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $q) => $q->whereNull('sale_id')->whereDate('due_date', $when, $today))
+            ->orWhere(fn (Builder $q) => $live($q)->whereHas('sale.credit', fn ($c) => $c->owing()->whereDate('due_date', $when, $today))));
     }
 
     public function sale(): BelongsTo

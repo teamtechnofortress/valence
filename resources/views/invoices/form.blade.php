@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @section('title', $invoice->exists ? 'Edit '.$invoice->number : 'Create Invoice')
 @section('content')
-@php $full = ! $invoice->exists || $invoice->isDraft(); @endphp
+@php $full = ! $invoice->exists || $invoice->isAwaitingPayment(); @endphp
 <div class="page-head"><h1>{{ $invoice->exists ? 'Edit '.$invoice->number : 'Create Invoice' }}</h1>
   <a class="btn" href="{{ $invoice->exists ? route('invoices.show', $invoice) : route('invoices.index') }}">Back</a></div>
 
-@if($full)<div class="banner info" style="max-width:760px">Creating the invoice takes the drinks out of stock, records that the customer owes the money and raises a delivery note. Do not also ring it up at New Sale. A draft does none of this.</div>
+@if($full)<div class="banner info" style="max-width:760px">An invoice only asks the customer to pay. Stock and accounts do not change until you open it and press Mark as Paid. Do not also ring it up at New Sale.</div>
 @else<div class="banner info" style="max-width:760px">The drinks on this invoice have already left stock. To change them, cancel it and create a new one, or record a return.</div>@endif
 
 <form class="card" style="max-width:760px" method="POST" action="{{ $invoice->exists ? route('invoices.update', $invoice) : route('invoices.store') }}">
@@ -18,7 +18,7 @@
       @foreach($customers as $c)<option value="{{ $c->id }}" data-address="{{ $c->address }}" @selected(old('customer_id', $invoice->customer_id) == $c->id)>{{ $c->name }}{{ $c->phone ? ' · '.$c->phone : '' }}{{ $c->isBlocked() ? ' (blocked)' : '' }}</option>@endforeach
     </select>
     <div id="one-time" hidden>
-      <p class="help">These details are used on this invoice only. They are not saved as a customer, and because nothing can be owed, the invoice is recorded as paid in full by Cash.</p>
+      <p class="help">These details are used on this invoice only. They are not saved as a customer.</p>
       <div class="grid-2">
         <div><label for="buyer_name">Name <span class="req">*</span></label><input type="text" id="buyer_name" name="buyer_name" maxlength="120" value="{{ old('buyer_name', $invoice->buyer_name) }}"></div>
         <div><label for="buyer_phone">Phone number</label><input type="text" id="buyer_phone" name="buyer_phone" maxlength="40" value="{{ old('buyer_phone', $invoice->buyer_phone) }}"></div>
@@ -78,18 +78,8 @@
   @endif
   <label for="notes">Notes</label><textarea id="notes" name="notes" rows="2" maxlength="1000">{{ old('notes', $invoice->notes) }}</textarea>
 
-  @if($needsCode)
-    <label for="auth_code">Authorization code (not needed for a draft)</label>
-    <div class="invoice-row"><input type="text" id="auth_code" name="auth_code" autocomplete="off" maxlength="10"><button class="btn sm" formaction="{{ route('invoices.code') }}" formnovalidate>Email me a code</button></div>
-  @endif
-
   <div class="actions">
-    @if(! $invoice->exists)
-      <button class="btn primary" name="action" value="issue">Create Invoice</button>
-      <button class="btn" name="action" value="draft">Save as Draft</button>
-    @else
-      <button class="btn primary">Save</button>
-    @endif
+    <button class="btn primary">{{ $invoice->exists ? 'Save' : 'Create Invoice' }}</button>
   </div>
 </form>
 

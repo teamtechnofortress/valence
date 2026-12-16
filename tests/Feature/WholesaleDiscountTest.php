@@ -132,14 +132,14 @@ class WholesaleDiscountTest extends TestCase
         $this->steps();
         $shop = $this->buyer('Mama Nkechi');
         $form = ['token' => (string) Str::uuid(), 'customer_id' => $shop->id, 'order_channel' => 'Phone', 'due_date' => '2026-12-15',
-            'items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '10']], 'action' => 'draft'];
+            'items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '10']]];
 
         $this->signedIn($this->owner)->post('/invoices', $form + ['discount_percent' => '3.2'])->assertSessionHasErrors('discount_value');
         $this->signedIn($this->owner)->post('/invoices', $form + ['discount_percent' => '1.5'])->assertSessionHasNoErrors();
         $invoice = Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail();
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertOk()->assertSee('-₦1,275.00');
 
-        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/issue")->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
         $this->assertSame(127500, (int) $invoice->fresh()->sale->discount);
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('-₦1,275.00');
     }

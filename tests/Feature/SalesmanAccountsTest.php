@@ -70,8 +70,9 @@ class SalesmanAccountsTest extends TestCase
             'due_date' => '2026-12-10',
             'delivery_address' => '4 Allen Avenue',
             'driver_id' => $this->driver->id,
-            'action' => 'issue',
         ])->assertSessionHasNoErrors();
+        $this->invoiceOnCredit(Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail(), $this->owner);
+        $this->signedIn($this->owner);
 
         return Delivery::withoutGlobalScope('business')->latest('id')->firstOrFail();
     }

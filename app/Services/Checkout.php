@@ -81,7 +81,11 @@ class Checkout
     }
 
     /** @param  \Closure(Sale): void|null  $then  runs in the same transaction, so it saves with the sale or not at all */
-    public function complete(User $user, array $input, ?\Closure $then = null): Sale
+    /**
+     * @param  array{prices: list<int>, discount: int, tax: array{name: ?string, rate: string, mode: string}}|null  $agreed
+     *                                                                                                                       prices already agreed with the customer on an invoice. Never taken from the browser.
+     */
+    public function complete(User $user, array $input, ?\Closure $then = null, ?array $agreed = null): Sale
     {
         $bid = $user->business_id;
 
@@ -92,16 +96,28 @@ class Checkout
 
         $soldAt = $this->soldAt($user, $input['sale_date'] ?? null);
         $lines = array_map(fn ($item) => $this->line($user, $item), array_values($input['items']));
+        if ($agreed) {
+            foreach ($lines as $i => &$line) {
+                $line['unit_price'] = $agreed['prices'][$i];
+                $line['line_total'] = intdiv($line['unit_price'] * (int) round((float) $line['quantity'] * 1000) + 500, 1000);
+            }
+            unset($line);
+        }
 
         $subtotal = array_sum(array_column($lines, 'line_total'));
         $customer = empty($input['customer_id']) ? null : Customer::find($input['customer_id']);
         if (! empty($input['customer_id']) && ! $customer) {
             $this->fail('customer_id', 'That salesman was not found.');
         }
-        $discount = $this->discount($user, $subtotal, $input['discount_type'] ?? 'amount', $input['discount_value'] ?? null, $lines, $customer);
-        $this->guardBelowCost($bid, $lines, $subtotal, $discount);
-
-        $tax = $this->taxFor($bid);
+        // An agreed invoice was checked for discount and cost when it was made.
+        if ($agreed) {
+            $discount = $agreed['discount'];
+            $tax = $agreed['tax'];
+        } else {
+            $discount = $this->discount($user, $subtotal, $input['discount_type'] ?? 'amount', $input['discount_value'] ?? null, $lines, $customer);
+            $this->guardBelowCost($bid, $lines, $subtotal, $discount);
+            $tax = $this->taxFor($bid);
+        }
         $sum = TaxCalculator::compute($subtotal - $discount, $tax['rate'], $tax['mode']);
         $total = $sum['total'];
 

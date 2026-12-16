@@ -193,10 +193,10 @@ class CratesTest extends TestCase
 
         $this->signedIn($this->owner)->post('/invoices', [
             'token' => (string) Str::uuid(), 'customer_id' => $this->buyer->id, 'order_channel' => 'Phone',
-            'due_date' => '2026-12-10', 'delivery_address' => '4 Allen Avenue', 'action' => 'issue',
+            'due_date' => '2026-12-10', 'delivery_address' => '4 Allen Avenue',
             'items' => [['what' => "product:{$this->lager->id}::{$this->crate->id}", 'qty' => '7']],
         ])->assertSessionHasNoErrors();
-        $invoice = Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail();
+        $invoice = $this->invoiceOnCredit(Invoice::withoutGlobalScope('business')->latest('id')->firstOrFail(), $this->owner);
         $this->assertSame(7, $this->owes());
 
         // The balance is printed on the invoice and the delivery note.

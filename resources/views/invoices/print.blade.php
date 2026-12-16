@@ -4,15 +4,14 @@
 @section('business-extra')@if($taxId)<div>TIN: {{ $taxId }}</div>@endif @endsection
 @section('meta')
   @php $day = fn ($date) => fmt_date($date->toDateString().' 12:00'); @endphp
-  <h2>{{ $invoice->isDraft() ? 'Draft invoice' : 'Invoice' }}</h2>
+  <h2>Invoice</h2>
   <div><b>{{ $invoice->number }}</b></div>
   <div>Date: {{ $day($invoice->invoice_date) }}</div>
   <div>Due: {{ $day($invoice->due_date) }}</div>
   @if($invoice->deliveryNote)<div>Delivery note: {{ $invoice->deliveryNote->number }}</div>@endif
 @endsection
 @section('body')
-  @if($invoice->isDraft())<div class="stamp">DRAFT — NOT YET ISSUED</div>
-  @elseif($invoice->sale->status !== 'completed')<div class="stamp">{{ strtoupper($invoice->sale->status) }}</div>@endif
+  @if($invoice->sale && $invoice->sale->status !== 'completed')<div class="stamp">{{ strtoupper($invoice->sale->status) }}</div>@endif
   <p><span class="muted">Bill to</span><br><b>{{ $invoice->buyerName() }}</b>
     @if($invoice->buyerAddress())<br>{{ $invoice->buyerAddress() }}@endif
     @if($invoice->buyerPhone())<br>{{ $invoice->buyerPhone() }}@endif</p>

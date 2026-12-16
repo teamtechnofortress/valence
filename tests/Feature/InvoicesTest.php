@@ -54,7 +54,6 @@ class InvoicesTest extends TestCase
             'due_date' => '2026-12-10',
             'delivery_address' => '4 Allen Avenue',
             'terms' => 'Payment on delivery',
-            'action' => 'issue',
         ], $over);
     }
 
@@ -68,6 +67,21 @@ class InvoicesTest extends TestCase
         $this->send($over)->assertSessionHasNoErrors()->assertRedirect();
 
         return $this->latest();
+    }
+
+    private function paidInvoice(array $over = []): Invoice
+    {
+        $invoice = $this->invoice($over);
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
+
+        return $invoice->fresh();
+    }
+
+    private function creditInvoice(array $over = [], ?User $by = null): Invoice
+    {
+        $this->send($over, $by)->assertSessionHasNoErrors();
+
+        return $this->invoiceOnCredit($this->latest(), $by ?? $this->owner);
     }
 
     private function latest(): Invoice
@@ -123,16 +137,17 @@ class InvoicesTest extends TestCase
 
     // ---- Section 23 ----------------------------------------------------------
 
-    public function test_creating_an_invoice_raises_a_linked_delivery_note(): void
+    public function test_paying_an_invoice_raises_a_linked_delivery_note(): void
     {
-        $response = $this->send()->assertSessionHasNoErrors();
-        $invoice = $this->latest();
+        $invoice = $this->invoice();
+        $response = $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
+        $invoice = $invoice->fresh();
         $note = $this->note($invoice);
 
         $this->assertSame('INV-20261210-'.str_pad((string) $invoice->id, 5, '0', STR_PAD_LEFT), $invoice->number);
         $this->assertSame('DN-20261210-'.str_pad((string) $note->id, 5, '0', STR_PAD_LEFT), $note->number);
         $response->assertRedirect("/invoices/{$invoice->id}")
-            ->assertSessionHas('success', "Invoice {$invoice->number} created and delivery note {$note->number} raised.");
+            ->assertSessionHas('success', "{$invoice->number} marked as paid. The drinks have left stock and delivery note {$note->number} was raised.");
         $this->assertSame(['Payment on delivery', '4 Allen Avenue', $this->owner->id], [$note->terms, $note->delivery_address, $note->user_id]);
 
         foreach (["/delivery-notes/{$note->id}", "/delivery-notes/{$note->id}/print"] as $page) {
@@ -147,24 +162,23 @@ class InvoicesTest extends TestCase
 
     public function test_no_address_means_collected_at_the_warehouse(): void
     {
-        $note = $this->note($this->invoice(['delivery_address' => '']));
+        $note = $this->note($this->paidInvoice(['delivery_address' => '']));
 
         $this->signedIn($this->owner)->get("/delivery-notes/{$note->id}/print")->assertSee('Collected at the warehouse');
     }
 
-    /** The client delivers first and is paid at delivery. */
-    public function test_the_drinks_leave_at_once_and_payment_moves_it_to_paid(): void
+    public function test_an_older_credit_invoice_still_takes_payments(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
 
         $this->assertSame(192.0, $this->stock(), '2 crates of 24');
         $this->assertSame(self::TOTAL, $this->sale($invoice)->total);
         $this->assertSame([self::TOTAL, '2026-12-10'], [$this->credit($invoice)->outstanding(), $this->credit($invoice)->due_date->toDateString()]);
-        $this->assertSame('Pending', $this->wording($invoice));
+        $this->assertSame('Unpaid', $this->wording($invoice));
         $this->assertSame(self::TOTAL, $this->signedIn($this->owner)->get('/credits')->viewData('cards')['owed']);
 
         $this->pay($invoice, '10000');
-        $this->assertSame('Pending', $this->wording($invoice));
+        $this->assertSame('Unpaid', $this->wording($invoice));
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('₦8,275.00')->assertSee('Share on WhatsApp')->assertSee('wa.me/2348031234567', false);
 
         $this->pay($invoice, '8275');
@@ -185,7 +199,6 @@ class InvoicesTest extends TestCase
 
     public function test_a_refused_invoice_leaves_nothing_behind(): void
     {
-        $this->send(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '11']]])->assertSessionHasErrors('items');
         $this->send(['items' => [['what' => '', 'qty' => '']]])->assertSessionHasErrors('items');
         $this->send(['customer_id' => ''])->assertSessionHasErrors('customer_id');
         $this->send(['due_date' => '2026-12-09'])->assertSessionHasErrors('due_date');
@@ -200,44 +213,49 @@ class InvoicesTest extends TestCase
         $this->invoice(['token' => 'one']);
 
         $this->assertSame(1, Invoice::withoutGlobalScope('business')->count());
-        $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
-        $this->assertSame(192.0, $this->stock());
-    }
-
-    public function test_an_authorization_code_is_honoured(): void
-    {
-        app(Settings::class)->set($this->owner->business_id, 'auth_enabled', true);
-        app(Settings::class)->set($this->owner->business_id, 'auth_credit_sale', true);
-
-        $this->signedIn($this->owner)->get('/invoices/create')->assertSee('Email me a code');
-        $this->send(['auth_code' => '000000'])->assertSessionHasErrors('auth_code');
-        $this->assertNothingHappened();
-    }
-
-    public function test_a_draft_moves_nothing_until_it_is_issued(): void
-    {
-        $draft = $this->invoice(['action' => 'draft']);
-
-        $this->assertSame('Draft', $this->wording($draft));
         $this->assertSame(240.0, $this->stock());
-        $this->assertNull($this->note($draft));
-        $this->assertSame(0, Sale::withoutGlobalScope('business')->count());
-        $this->assertSame(['count' => 1, 'value' => 0, 'pending' => 0, 'overdue' => 0, 'paid' => 0], $this->stats());
-        $this->signedIn($this->owner)->get("/invoices/{$draft->id}")->assertOk()->assertSee('₦18,275.00')->assertSee('Issue Invoice');
-        $this->signedIn($this->owner)->get("/invoices/{$draft->id}/print")->assertSee('DRAFT');
+    }
 
-        // Edit it down to one crate, then issue.
-        $this->signedIn($this->owner)->get("/invoices/{$draft->id}/edit")->assertOk()->assertSee('value="2"', false);
-        $this->signedIn($this->owner)->put("/invoices/{$draft->id}", $this->form(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '1']]]))
+    public function test_nothing_moves_until_the_invoice_is_marked_paid(): void
+    {
+        $invoice = $this->invoice();
+
+        $this->assertSame('Unpaid', $this->wording($invoice));
+        $this->assertSame(240.0, $this->stock());
+        $this->assertNull($this->note($invoice));
+        $this->assertSame(0, Sale::withoutGlobalScope('business')->count());
+        $this->assertSame(0, Credit::withoutGlobalScope('business')->count());
+        $this->assertSame(['count' => 1, 'value' => 0, 'pending' => 1, 'overdue' => 0, 'paid' => 0], $this->stats());
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertOk()->assertSee('₦18,275.00')->assertSee('Mark as Paid');
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()->assertSee('₦18,275.00')->assertDontSee('DRAFT');
+
+        // It can still be changed, here down to one crate.
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/edit")->assertOk()->assertSee('value="2"', false);
+        $this->signedIn($this->owner)->put("/invoices/{$invoice->id}", $this->form(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '1']]]))
             ->assertSessionHasNoErrors();
-        $this->signedIn($this->owner)->post("/invoices/{$draft->id}/issue")->assertSessionHasNoErrors();
-        $this->signedIn($this->owner)->post("/invoices/{$draft->id}/issue")->assertSessionHasNoErrors();
+
+        // The price agreed on the invoice stands even if the price list moves before the money arrives.
+        $this->crate->update(['price' => 999900]);
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/paid", ['method' => 'Credit Sale'])->assertSessionHasErrors('method');
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/paid", ['method' => 'Bank Transfer'])->assertSessionHasNoErrors();
+        $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/paid", ['method' => 'Bank Transfer'])->assertSessionHasNoErrors();
 
         $invoice = $this->latest();
-        $this->assertSame(216.0, $this->stock(), 'issued once');
-        $this->assertSame('Pending', $this->wording($invoice));
+        $sale = $this->sale($invoice);
+        $this->assertSame(216.0, $this->stock(), 'taken once');
+        $this->assertSame([913750, 913750], [$sale->total, $sale->moneyReceived()]);
+        $this->assertSame(1, Sale::withoutGlobalScope('business')->count());
+        $this->assertSame('Paid', $this->wording($invoice));
         $this->assertNotNull($this->note($invoice));
-        $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
+    }
+
+    public function test_an_invoice_cannot_be_marked_paid_without_the_stock(): void
+    {
+        $invoice = $this->invoice(['items' => [['what' => "product:{$this->malt->id}::{$this->crate->id}", 'qty' => '11']]]);
+
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasErrors('items');
+        $this->assertSame(240.0, $this->stock());
+        $this->assertNull($invoice->fresh()->sale_id);
     }
 
     // ---- Tabs and filters ----------------------------------------------------
@@ -245,21 +263,19 @@ class InvoicesTest extends TestCase
     public function test_tabs_stats_and_filters(): void
     {
         $late = $this->invoice(['items' => [['what' => "product:{$this->malt->id}::", 'qty' => '1']]]); // ₦430
-        $paid = $this->invoice(['items' => [['what' => "product:{$this->malt->id}::", 'qty' => '2']]]);
-        $this->pay($paid, '860');
+        $paid = $this->paidInvoice(['items' => [['what' => "product:{$this->malt->id}::", 'qty' => '2']]]);
         Carbon::setTestNow(Carbon::parse('2026-12-12 09:00', 'Africa/Lagos'));
         $open = $this->invoice(['due_date' => '2026-12-20']);
-        $draft = $this->invoice(['action' => 'draft', 'due_date' => '2026-12-20']);
 
         $list = fn (string $query) => $this->signedIn($this->owner)->get('/invoices?'.$query)->assertOk()->viewData('invoices')->pluck('id')->sort()->values()->all();
-        $this->assertSame([$late->id, $paid->id, $open->id, $draft->id], $list('tab=all'));
+        $this->assertSame([$late->id, $paid->id, $open->id], $list('tab=all'));
         $this->assertSame([$open->id], $list('tab=pending'));
         $this->assertSame([$late->id], $list('tab=overdue'));
         $this->assertSame([$paid->id], $list('tab=paid'));
-        $this->assertSame([$draft->id], $list('tab=draft'));
-        $this->assertSame([$open->id, $draft->id], $list('from=2026-12-12'));
+        $this->assertSame([$open->id], $list('from=2026-12-12'));
         $this->assertSame([$paid->id], $list('min=500&max=1000'));
-        $this->assertSame(['count' => 4, 'value' => 43000 + 86000 + self::TOTAL, 'pending' => 1, 'overdue' => 1, 'paid' => 1], $this->stats());
+        $this->assertSame([$late->id], $list('max=500'));
+        $this->assertSame(['count' => 3, 'value' => 86000, 'pending' => 1, 'overdue' => 1, 'paid' => 1], $this->stats());
         $this->signedIn($this->owner)->get('/invoices?min=abc')->assertRedirect('/invoices');
     }
 
@@ -280,7 +296,7 @@ class InvoicesTest extends TestCase
 
     public function test_invoices_and_delivery_notes_can_be_downloaded_as_pdf_for_sharing(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->paidInvoice();
         $note = $this->note($invoice);
 
         foreach (["/invoices/{$invoice->id}/print?pdf=1", "/delivery-notes/{$note->id}/print?pdf=1"] as $url) {
@@ -297,7 +313,7 @@ class InvoicesTest extends TestCase
     public function test_print_shows_the_payment_instructions_and_totals(): void
     {
         app(Settings::class)->set($this->owner->business_id, 'payment_instructions', 'GTBank 0123456789');
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
 
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}/print")->assertOk()
             ->assertSee('GTBank 0123456789')->assertSee('₦18,275.00')->assertSee('Balance due')->assertSee('Print / Save as PDF');
@@ -309,7 +325,7 @@ class InvoicesTest extends TestCase
 
     public function test_an_issued_invoice_only_changes_what_moves_nothing(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
         $this->signedIn($this->owner)->put("/invoices/{$invoice->id}", ['order_channel' => 'Phone', 'due_date' => '2026-12-25',
             'notes' => 'Call first', 'items' => [['what' => "product:{$this->malt->id}::", 'qty' => '99']]])->assertSessionHasNoErrors();
 
@@ -321,7 +337,7 @@ class InvoicesTest extends TestCase
 
     public function test_cancelling_an_unpaid_invoice_restores_stock_and_clears_the_debt(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
         $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasErrors('invoice');
         $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel")->assertSessionHasErrors('confirm');
 
@@ -340,18 +356,18 @@ class InvoicesTest extends TestCase
 
     public function test_an_invoice_with_money_on_it_cannot_be_cancelled(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
         $this->pay($invoice, '100');
 
         $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasErrors('invoice');
         $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasErrors('invoice');
         $this->assertSame(192.0, $this->stock());
-        $this->assertSame('Pending', $this->wording($invoice));
+        $this->assertSame('Unpaid', $this->wording($invoice));
     }
 
     public function test_there_is_only_ever_one_live_delivery_note(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->paidInvoice();
         $first = $this->note($invoice);
         $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/delivery-note");
         $this->assertSame(1, DeliveryNote::withoutGlobalScope('business')->count());
@@ -377,7 +393,7 @@ class InvoicesTest extends TestCase
 
     public function test_roles_and_tenancy_are_enforced_on_the_server(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
         $note = $this->note($invoice);
 
         foreach (['Accountant', 'Store Keeper'] as $role) {
@@ -391,7 +407,7 @@ class InvoicesTest extends TestCase
 
         // The manager raises and cancels, as the owner does.
         $manager = $this->addMember($this->owner, 'Manager');
-        $this->send([], $manager)->assertSessionHasNoErrors();
+        $this->creditInvoice([], $manager);
         $this->assertSame(144.0, $this->stock());
         $this->signedIn($this->addMember($this->owner, 'Staff'))->post("/invoices/{$this->latest()->id}/cancel", ['confirm' => '1'])->assertForbidden();
         $this->signedIn($manager)->post("/invoices/{$this->latest()->id}/cancel", ['confirm' => '1'])->assertSessionHasNoErrors();
@@ -409,7 +425,7 @@ class InvoicesTest extends TestCase
 
     public function test_payment_accounts_are_saved_and_shown_on_invoices(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->creditInvoice();
         $rows = [
             ['name' => 'Valence Drinks', 'number' => '81 2345 6789', 'bank' => 'Moniepoint MFB'],
             ['name' => 'Valence Two', 'number' => '9012345678', 'bank' => 'Moniepoint MFB'],
@@ -471,6 +487,10 @@ class InvoicesTest extends TestCase
     public function test_a_one_time_customer_is_kept_on_the_invoice_only_and_the_sale_is_paid_in_full(): void
     {
         $invoice = $this->invoice(['customer_id' => 'new', 'buyer_name' => 'Chief Okoro', 'buyer_phone' => '0803 000 1111', 'buyer_address' => '12 Pipeline Road']);
+
+        $this->assertSame(240.0, $this->stock(), 'not paid yet');
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasNoErrors();
+        $invoice = $invoice->fresh();
 
         $this->assertNull($invoice->customer_id);
         $this->assertSame(['Chief Okoro', '0803 000 1111', '12 Pipeline Road'], [$invoice->buyer_name, $invoice->buyer_phone, $invoice->buyer_address]);

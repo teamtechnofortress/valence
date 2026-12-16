@@ -2,10 +2,16 @@
 
 namespace Tests;
 
+use App\Models\Invoice;
 use App\Models\Role;
+use App\Models\Sale;
 use App\Models\User;
 use App\Services\BusinessProvisioner;
+use App\Services\Checkout;
+use App\Services\Deliveries;
+use App\Services\Invoicing;
 use App\Services\Settings;
+use App\Support\BusinessContext;
 use App\Support\Xlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -84,5 +90,35 @@ abstract class TestCase extends BaseTestCase
         ksort($rows);
 
         return implode("\n", array_map(fn ($cells) => implode(',', $cells), $rows))."\n";
+    }
+
+    /**
+     * Turns a new invoice into the kind made before "Mark as Paid": a sale on credit with its
+     * delivery note. Those are still on the live site and must keep working.
+     */
+    protected function invoiceOnCredit(Invoice $invoice, User $user): Invoice
+    {
+        $context = app(BusinessContext::class);
+        $context->set($user->business_id, $user->store()?->id);
+        $this->actingAs($user);
+        $invoice = Invoice::findOrFail($invoice->id);
+        if (! $invoice->sale_id) {
+            app(Checkout::class)->complete($user, [
+                'token' => 'inv-credit-'.$invoice->id, 'items' => $invoice->draft_items, 'customer_id' => $invoice->customer_id,
+                'discount_type' => 'percent', 'discount_value' => $invoice->discount_percent,
+                'method' => Checkout::CREDIT, 'amount_paid' => '0', 'due_date' => $invoice->due_date->toDateString(),
+            ], function (Sale $sale) use ($user, $invoice) {
+                $driver = $invoice->draft_driver_id;
+                $invoice->update(['sale_id' => $sale->id, 'draft_items' => null, 'draft_driver_id' => null]);
+                app(Invoicing::class)->raise($user, $invoice);
+                if ($invoice->delivery_address || $driver) {
+                    app(Deliveries::class)->create($user, $sale->fresh(), ['driver_id' => $driver, 'address' => $invoice->delivery_address]);
+                }
+            });
+        }
+        $invoice->refresh();
+        $context->clear();
+
+        return $invoice;
     }
 }

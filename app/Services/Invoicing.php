@@ -15,9 +15,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Invoices and Delivery Notes (spec Sections 8 and 21).
- * Client's practice: drinks leave first and are paid for at delivery. So issuing an invoice is a
- * sale on credit (stock goes out, the customer owes) and raises the delivery note with it.
- * Payments, returns and refunds then work on that sale like any other.
+ * Client's practice: an invoice is sent first and the order is filled only once it is paid. Marking it
+ * paid makes a normal paid sale (stock goes out) and raises the delivery note; returns and refunds
+ * then work on that sale like any other. Older invoices made as credit sales carry on as before.
  */
 class Invoicing
 {
@@ -29,10 +29,12 @@ class Invoicing
     }
 
     /**
-     * @param  array{token: string, customer_id: int, items: array, order_channel: string, due_date: string,
-     *     delivery_address: ?string, terms: ?string, notes: ?string, auth_code: ?string, driver_id?: ?int, discount_percent?: ?string}  $data
+     * An invoice only asks for payment: stock, money and deliveries are untouched until markPaid().
+     *
+     * @param  array{token: string, customer_id: ?int, items: array, order_channel: string, due_date: string,
+     *     delivery_address: ?string, terms: ?string, notes: ?string, driver_id?: ?int, discount_percent?: ?string}  $data
      */
-    public function create(User $user, array $data, bool $draft): Invoice
+    public function create(User $user, array $data): Invoice
     {
         // The same form submitted twice is the same invoice.
         if ($existing = Invoice::withTrashed()->where('client_token', $data['token'])->first()) {
@@ -44,67 +46,79 @@ class Invoicing
             'client_token' => $data['token'],
             'invoice_date' => $this->today($user->business_id),
         ];
+        $priced = $this->priced($user, $data['items'], $fields);
 
         try {
-            if ($draft) {
-                $this->checkout->quote($user, $data['items'], $fields['discount_percent'], $fields['customer_id']); // refuse a draft that could never be issued
-                $invoice = $this->store($fields + ['draft_items' => $data['items'], 'draft_driver_id' => $this->driverFor($user, $data)]);
-                ActivityLogger::log('create', 'Invoices', "Saved draft {$invoice->number} for {$invoice->buyerName()}", $user);
-
-                return $invoice;
-            }
-
-            $invoice = null;
-            $driverId = $this->driverFor($user, $data);
-            $this->sell($user, $fields, $data['items'], 'inv-'.$data['token'], $data['auth_code'] ?? null,
-                function (Sale $sale) use ($user, $fields, $driverId, &$invoice) {
-                    $invoice = $this->store($fields + ['sale_id' => $sale->id]);
-                    $this->raise($user, $invoice);
-                    $this->sendOut($user, $sale, $invoice, $driverId);
-                    ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->buyerName()} for ".money($sale->total), $user);
-                });
-
-            return $invoice ?? Invoice::where('client_token', $data['token'])->firstOrFail();
+            $invoice = $this->store($fields + $priced + ['draft_items' => $data['items'], 'draft_driver_id' => $this->driverFor($user, $data)]);
         } catch (UniqueConstraintViolationException $e) {
             return Invoice::where('client_token', $data['token'])->first() ?? throw $e;
         }
+        ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} to {$invoice->buyerName()} for ".money($invoice->quoted_total).', awaiting payment', $user);
+
+        return $invoice;
     }
 
-    /** Turn a draft into a real invoice: drinks go out at today's prices. */
-    public function issue(User $user, Invoice $invoice, ?string $code): Invoice
+    /** The customer has paid in full: now the drinks leave stock, the money is recorded and the delivery note is raised. */
+    public function markPaid(User $user, Invoice $invoice, string $method): Invoice
     {
-        if (! $invoice->isDraft()) {
+        if (! $invoice->isAwaitingPayment()) {
             return $invoice;
         }
-        $fields = $invoice->only('customer_id', 'order_channel', 'discount_percent', 'buyer_name', 'buyer_phone', 'buyer_address') + ['due_date' => $invoice->due_date->toDateString()];
+        if (! in_array($method, $this->paymentMethods($user->business_id), true)) {
+            $this->fail('method', 'Choose how the customer paid.');
+        }
+        $quote = $invoice->quote;
         $driverId = $invoice->draft_driver_id;
 
-        $this->sell($user, $fields, $invoice->draft_items, 'inv-draft-'.$invoice->id, $code, function (Sale $sale) use ($user, $invoice, $driverId) {
-            // Only if nobody issued or deleted it meanwhile.
-            $claimed = Invoice::whereKey($invoice->id)->whereNull('sale_id')->update([
-                'sale_id' => $sale->id,
-                'invoice_date' => $this->today($user->business_id),
-                'draft_items' => null,
-                'draft_driver_id' => null,
-            ]);
+        $this->checkout->complete($user, [
+            'token' => 'inv-draft-'.$invoice->id,
+            'items' => $invoice->draft_items,
+            'customer_id' => $invoice->customer_id,
+            'discount_type' => 'percent',
+            'discount_value' => $invoice->discount_percent,
+            'method' => $method,
+            'amount_paid' => '',
+            'note' => 'Invoice',
+        ], function (Sale $sale) use ($user, $invoice, $driverId) {
+            // Only if nobody paid or deleted it meanwhile.
+            $claimed = Invoice::whereKey($invoice->id)->whereNull('sale_id')->update(['sale_id' => $sale->id, 'draft_items' => null, 'draft_driver_id' => null]);
             if (! $claimed) {
-                $this->fail('invoice', 'This draft changed while you were working on it. Check it and try again.');
+                $this->fail('invoice', 'This invoice changed while you were working on it. Check it and try again.');
             }
             $invoice->refresh();
             $this->raise($user, $invoice);
             $this->sendOut($user, $sale, $invoice, Driver::whereKey($driverId)->where('is_active', true)->value('id'));
-            ActivityLogger::log('create', 'Invoices', "Issued {$invoice->number} ({$sale->number}) to {$invoice->buyerName()} for ".money($sale->total), $user);
-        });
+            ActivityLogger::log('payment', 'Invoices', "{$invoice->number} marked paid ({$sale->number}), ".money($sale->total), $user);
+        }, $quote ? [
+            'prices' => array_column($quote['lines'], 'unit_price'),
+            'discount' => $quote['discount'],
+            'tax' => ['name' => $quote['tax_name'], 'rate' => $quote['tax_rate'], 'mode' => $quote['tax_mode']],
+        ] : null);
 
         return $invoice->refresh();
+    }
+
+    /** @return list<string> ways an invoice can be paid: money in hand, never more credit */
+    public function paymentMethods(int $businessId): array
+    {
+        return array_values(array_diff($this->checkout->methods($businessId), [Checkout::CREDIT, 'Split Payment', 'Wallet']));
+    }
+
+    /** @return array{quote: array, quoted_total: int} */
+    private function priced(User $user, array $items, array $fields): array
+    {
+        $quote = $this->checkout->quote($user, $items, $fields['discount_percent'], $fields['customer_id']);
+        $quote['lines'] = array_map(fn ($line) => array_diff_key($line, ['product' => 1, 'variant' => 1]), $quote['lines']);
+
+        return ['quote' => $quote, 'quoted_total' => $quote['total']];
     }
 
     /** A draft can change completely. Once issued, only the details that move neither stock nor money. */
     public function update(User $user, Invoice $invoice, array $data): void
     {
-        if ($invoice->isDraft()) {
+        if ($invoice->isAwaitingPayment()) {
             $fields = $this->fields($user, $data);
-            $this->checkout->quote($user, $data['items'], $fields['discount_percent'], $fields['customer_id']);
+            $fields += $this->priced($user, $data['items'], $fields);
             if (array_key_exists('driver_id', $data)) {
                 $fields['draft_driver_id'] = $this->driverFor($user, $data);
             }
@@ -212,27 +226,12 @@ class Invoicing
         });
     }
 
-    private function sell(User $user, array $fields, array $items, string $token, ?string $code, \Closure $then): void
-    {
-        // A one-time customer cannot owe anything (nothing is kept about them), so that invoice is paid in full.
-        $oneTime = empty($fields['customer_id']);
-        $this->checkout->complete($user, [
-            'token' => $token,
-            'items' => $items,
-            'customer_id' => $fields['customer_id'],
-            'discount_type' => 'percent',
-            'discount_value' => $fields['discount_percent'],
-            'method' => $oneTime ? 'Cash' : Checkout::CREDIT,
-            'amount_paid' => $oneTime ? '' : '0',
-            'due_date' => $fields['due_date'],
-            'auth_code' => $oneTime ? null : $code,
-            'note' => 'Invoice',
-        ], $then);
-    }
-
     private function fields(User $user, array $data): array
     {
         $customer = empty($data['customer_id']) ? null : (Customer::find($data['customer_id']) ?? $this->fail('customer_id', 'That customer was not found.'));
+        if ($customer?->isBlocked()) {
+            $this->fail('customer_id', "{$customer->name} is blocked, so no invoice can be made for them.");
+        }
         if ($data['due_date'] < $this->today($user->business_id)) {
             $this->fail('due_date', 'The due date cannot be in the past.');
         }
