@@ -3,6 +3,14 @@
   document.querySelectorAll('[data-toggle-sidebar]').forEach(function(b){b.addEventListener('click',function(){
     if(window.innerWidth<=900){sb.classList.toggle('open')}else{sb.classList.toggle('collapsed')}
   })});
+  // On a phone the menu slides over the page: tapping anywhere outside it (or pressing Esc) puts it away again,
+  // without also pressing whatever was underneath.
+  document.addEventListener('click',function(e){
+    if(!sb||window.innerWidth>900||!sb.classList.contains('open'))return;
+    if(sb.contains(e.target)||e.target.closest('[data-toggle-sidebar]'))return;
+    e.preventDefault();e.stopPropagation();sb.classList.remove('open');
+  },true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sb)sb.classList.remove('open')});
   document.querySelectorAll('.dropdown>button').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();b.parentNode.classList.toggle('open')})});
   document.addEventListener('click',function(){document.querySelectorAll('.dropdown.open').forEach(function(d){d.classList.remove('open')})});
   // Select-all for permission grids
