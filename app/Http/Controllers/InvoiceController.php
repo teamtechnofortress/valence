@@ -27,7 +27,7 @@ class InvoiceController extends Controller
 {
     private const TABS = ['all' => 'All', 'pending' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid'];
 
-    public function __construct(private Invoicing $invoicing, private Checkout $checkout, private Settings $settings) {}
+    public function __construct(protected Invoicing $invoicing, protected Checkout $checkout, protected Settings $settings) {}
 
     public function index(Request $request)
     {
@@ -45,21 +45,8 @@ class InvoiceController extends Controller
         }
         $today = $this->invoicing->today($request->user()->business_id);
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
-        $like = '%'.addcslashes($search, '%_\\').'%';
-
-        $invoices = Invoice::with(['customer', 'sale.credit', 'deliveryNote'])
-            ->when($tab !== 'all', fn (Builder $q) => $q->inState($tab, $today))
-            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('number', 'like', $like)
-                ->orWhere('buyer_name', 'like', $like)->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $like))))
-            ->when($filters['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '>=', $d))
-            ->when($filters['to'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '<=', $d))
-            ->when($filters['min'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '>=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '>=', Money::parse($v)))))
-            ->when($filters['max'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '<=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '<=', Money::parse($v)))))
+        $invoices = $this->matching($tab, $search, $filters, $today)
             ->orderByDesc('id')->paginate(25)->withQueryString();
-
-        $value = fn (?string $state) => (int) DB::table('sales')
-            ->whereIn('id', Invoice::query()->when($state, fn (Builder $q) => $q->inState($state, $today))->whereNotNull('sale_id')->select('sale_id'))
-            ->where('status', 'completed')->sum(DB::raw('total - returned_total'));
 
         return view('invoices.index', [
             'invoices' => $invoices,
@@ -68,17 +55,7 @@ class InvoiceController extends Controller
             'filters' => $filters,
             'search' => $search,
             'today' => $today,
-            'stats' => [
-                'count' => Invoice::count(),
-                'value' => $value('paid'),
-                'pending' => Invoice::inState('pending', $today)->count(),
-                'overdue' => Invoice::inState('overdue', $today)->count(),
-                'paid' => Invoice::inState('paid', $today)->count(),
-                // Asked for and not yet received: new invoices in full, older credit ones by what is left.
-                'outstanding' => (int) Invoice::whereNull('sale_id')->sum('quoted_total')
-                    + (int) Invoice::with('sale.credit')->whereHas('sale', fn ($s) => $s->where('status', 'completed'))->get()
-                        ->sum(fn (Invoice $i) => $i->sale->credit?->outstanding() ?? 0),
-            ],
+            'stats' => $this->stats($today),
         ]);
     }
 
@@ -163,8 +140,43 @@ class InvoiceController extends Controller
 
     // ---- helpers ---------------------------------------------------------------
 
+    /** The list the website and the phone both show: a status tab, a search and the date and amount filters. */
+    protected function matching(string $tab, string $search, array $filters, string $today): Builder
+    {
+        $like = '%'.addcslashes($search, '%_\\').'%';
+
+        return Invoice::with(['customer', 'sale.credit', 'deliveryNote'])
+            ->when($tab !== 'all', fn (Builder $q) => $q->inState($tab, $today))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('number', 'like', $like)
+                ->orWhere('buyer_name', 'like', $like)->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $like))))
+            ->when($filters['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '>=', $d))
+            ->when($filters['to'] ?? null, fn (Builder $q, $d) => $q->whereDate('invoice_date', '<=', $d))
+            ->when($filters['min'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '>=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '>=', Money::parse($v)))))
+            ->when($filters['max'] ?? null, fn (Builder $q, $v) => $q->where(fn (Builder $q) => $q->whereHas('sale', fn ($s) => $s->where('total', '<=', Money::parse($v)))->orWhere(fn (Builder $q) => $q->whereNull('sale_id')->where('quoted_total', '<=', Money::parse($v)))));
+    }
+
+    /** The four figures above the list. */
+    protected function stats(string $today): array
+    {
+        $value = fn (?string $state) => (int) DB::table('sales')
+            ->whereIn('id', Invoice::query()->when($state, fn (Builder $q) => $q->inState($state, $today))->whereNotNull('sale_id')->select('sale_id'))
+            ->where('status', 'completed')->sum(DB::raw('total - returned_total'));
+
+        return [
+            'count' => Invoice::count(),
+            'value' => $value('paid'),
+            'pending' => Invoice::inState('pending', $today)->count(),
+            'overdue' => Invoice::inState('overdue', $today)->count(),
+            'paid' => Invoice::inState('paid', $today)->count(),
+            // Asked for and not yet received: new invoices in full, older credit ones by what is left.
+            'outstanding' => (int) Invoice::whereNull('sale_id')->sum('quoted_total')
+                + (int) Invoice::with('sale.credit')->whereHas('sale', fn ($s) => $s->where('status', 'completed'))->get()
+                    ->sum(fn (Invoice $i) => $i->sale->credit?->outstanding() ?? 0),
+        ];
+    }
+
     /** Everything the detail page and the printed invoice show. */
-    private function document(Request $request, Invoice $invoice): array
+    protected function document(Request $request, Invoice $invoice): array
     {
         $user = $request->user();
         $invoice->load(['customer', 'user', 'store', 'deliveryNote', 'sale.delivery.driver', 'sale.items', 'sale.credit.payments', 'sale.payments', 'sale.returns']);
@@ -196,7 +208,7 @@ class InvoiceController extends Controller
     }
 
     /** Every thing that can go on a line, keyed "type:id:variant:bulk". */
-    private function choices(Request $request): array
+    protected function choices(Request $request): array
     {
         $bulk = (bool) $this->settings->get($request->user()->business_id, 'bulk_sale');
         $choices = [];
@@ -238,7 +250,7 @@ class InvoiceController extends Controller
         ];
     }
 
-    private function input(Request $request, ?Invoice $editing = null): array
+    protected function input(Request $request, ?Invoice $editing = null): array
     {
         $full = ! $editing || $editing->isAwaitingPayment(); // a paid or sent-out invoice only takes channel, due date, account and notes
 

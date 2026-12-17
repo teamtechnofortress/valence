@@ -17,6 +17,7 @@ class CustomerController extends WebCustomerController
     public function list(Request $request): JsonResponse
     {
         $customers = Customer::query()->search($request->string('q')->value())
+            ->when(array_key_exists($request->string('type')->value(), Customer::TYPES), fn ($query) => $query->where('type', $request->string('type')->value()))
             ->when($request->user()->hasPermission('credits.view'), fn ($query) => $query
                 ->withSum(['credits as outstanding' => fn ($credits) => $credits->owing()], DB::raw(Credit::OUTSTANDING_SQL)))
             ->orderBy('name')->orderBy('id')->paginate(25);

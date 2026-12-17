@@ -499,13 +499,18 @@ fun CustomersScreen(api: Api, session: Session) {
     var open by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
+    var type by remember { mutableStateOf("salesman") }
 
     Column {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = type == "salesman", onClick = { type = "salesman" }, label = { Text("Salesmen") }, colors = chipColors())
+            FilterChip(selected = type == "customer", onClick = { type = "customer" }, label = { Text("Customers") }, colors = chipColors())
+        }
         SearchBox("Search by name, phone or ID", search) { search = it }
         if (session.can("customers.create")) {
-            Button(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Add salesman") }
+            Button(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Add $type") }
         }
-        PagedList(api, "/customers", mapOf("q" to search), refresh) {
+        PagedList(api, "/customers", mapOf("q" to search, "type" to type), refresh) {
             ListRow(
                 title = it.text("name"),
                 detail = listOf(it.text("code"), it.text("phone")).filter(String::isNotBlank).joinToString(" · "),
@@ -515,7 +520,7 @@ fun CustomersScreen(api: Api, session: Session) {
         }
     }
     open?.let { CustomerDetail(api, it) { open = null } }
-    if (adding) AddCustomer(api, { adding = false }) { adding = false; refresh++ }
+    if (adding) AddCustomer(api, type, { adding = false }) { adding = false; refresh++ }
 }
 
 @Composable
@@ -531,7 +536,7 @@ private fun CustomerDetail(api: Api, id: Int, close: () -> Unit) {
     }
     val customer = data?.optJSONObject("data")
 
-    FormDialog(customer?.text("name") ?: "Salesman", "Close", close, onConfirm = close) {
+    FormDialog(customer?.text("name") ?: "Details", "Close", close, onConfirm = close) {
         ErrorText(error)
         customer?.let {
             Figure("ID", it.text("code"))
@@ -547,7 +552,7 @@ private fun CustomerDetail(api: Api, id: Int, close: () -> Unit) {
 }
 
 @Composable
-private fun AddCustomer(api: Api, close: () -> Unit, saved: () -> Unit) {
+private fun AddCustomer(api: Api, type: String, close: () -> Unit, saved: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -556,11 +561,11 @@ private fun AddCustomer(api: Api, close: () -> Unit, saved: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    FormDialog("Add salesman", "Save", close, busy, onConfirm = {
+    FormDialog("Add $type", "Save", close, busy, onConfirm = {
         busy = true
         scope.launch {
             try {
-                api.post("/customers", JSONObject().put("name", name).put("phone", phone).put("email", email).put("address", address))
+                api.post("/customers", JSONObject().put("name", name).put("phone", phone).put("email", email).put("address", address).put("type", type))
                 saved()
             } catch (e: ApiError) {
                 error = e.message

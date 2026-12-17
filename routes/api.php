@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\TillController;
@@ -39,6 +40,14 @@ Route::name('api.')->group(function () {
         Route::get('/sales/{sale}/receipt', [SaleController::class, 'receiptSlip'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt');
         Route::get('/sales/{sale}/receipt/pdf', [TillController::class, 'receiptPdf'])->middleware('permission:sales.view,sales.complete')->whereNumber('sale')->name('sales.receipt.pdf');
         Route::post('/sales/{sale}/refund', [SaleController::class, 'refundSale'])->middleware('permission:sales.refund')->whereNumber('sale')->name('sales.refund');
+
+        // Invoices
+        Route::get('/invoices', [InvoiceController::class, 'list'])->middleware('permission:invoices.view')->name('invoices.index');
+        Route::get('/invoices/options', [InvoiceController::class, 'options'])->middleware('permission:invoices.create')->name('invoices.options');
+        Route::post('/invoices', [InvoiceController::class, 'add'])->middleware('permission:invoices.create')->name('invoices.store');
+        Route::get('/invoices/{invoice}', [InvoiceController::class, 'detail'])->middleware('permission:invoices.view')->whereNumber('invoice')->name('invoices.show');
+        Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->middleware('permission:invoices.view')->whereNumber('invoice')->name('invoices.pdf');
+        Route::post('/invoices/{invoice}/paid', [InvoiceController::class, 'pay'])->middleware('permission:invoices.create')->whereNumber('invoice')->name('invoices.paid');
 
         // Products and customers
         Route::get('/products', [ProductController::class, 'list'])->middleware('permission:products.view')->name('products.index');

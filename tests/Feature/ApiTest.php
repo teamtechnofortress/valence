@@ -95,6 +95,40 @@ class ApiTest extends TestCase
         $this->post("/api/v1/products/{$this->product->id}/image", ['image' => 'x'], ['Accept' => 'application/json'])->assertStatus(422);
     }
 
+    public function test_an_invoice_made_on_the_phone_moves_stock_only_when_it_is_paid(): void
+    {
+        $customer = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Musa', 'status' => 'active', 'type' => 'customer']);
+        $this->phone($this->owner);
+        $options = $this->getJson('/api/v1/invoices/options')->assertOk();
+
+        $id = $this->postJson('/api/v1/invoices', [
+            'token' => $options->json('token'), 'customer_id' => (string) $customer->id, 'order_channel' => $options->json('channels.0'),
+            'due_date' => $options->json('today'), 'items' => [['what' => "product:{$this->product->id}::", 'qty' => '2']],
+        ])->assertCreated()->json('id');
+
+        $this->assertEquals(48, $this->product->fresh()->stock);
+        $this->getJson("/api/v1/invoices/{$id}")->assertOk()->assertJsonPath('state', 'Unpaid')->assertJsonPath('can_pay', true)->assertJsonPath('total_kobo', 215000);
+        $this->getJson('/api/v1/invoices?q=Musa')->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonPath('stats.open', '1');
+        $this->get("/api/v1/invoices/{$id}/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->postJson("/api/v1/invoices/{$id}/paid", ['method' => 'Cash', 'type' => 'part', 'amount' => '1000'])->assertOk();
+
+        $this->assertEquals(46, $this->product->fresh()->stock);
+        $this->getJson("/api/v1/invoices/{$id}")->assertOk()->assertJsonPath('state', 'Part paid')->assertJsonPath('can_pay', false);
+    }
+
+    public function test_salesmen_and_customers_are_listed_separately_on_the_phone(): void
+    {
+        foreach (['Ade' => 'salesman', 'Bola' => 'customer'] as $name => $type) {
+            Customer::create(['business_id' => $this->owner->business_id, 'name' => $name, 'status' => 'active', 'type' => $type]);
+        }
+        $this->phone($this->owner);
+
+        $this->getJson('/api/v1/customers?type=salesman')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Ade');
+        $this->postJson('/api/v1/customers', ['name' => 'Chidi', 'type' => 'customer'])->assertCreated();
+        $this->getJson('/api/v1/customers?type=customer')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_the_app_signs_in_with_the_website_password_and_a_signed_out_key_stops_working(): void
     {
         $this->postJson('/api/v1/login', ['identifier' => $this->owner->email, 'password' => 'wrong'])->assertUnprocessable();

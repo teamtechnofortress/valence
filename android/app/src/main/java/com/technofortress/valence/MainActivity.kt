@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Menu
@@ -111,6 +112,7 @@ enum class Tab(val title: String, val icon: ImageVector, val section: String, va
     Dashboard("Dashboard", Icons.Filled.Dashboard, "", "dashboard.view"),
     Sell("New Sale", Icons.Filled.AddShoppingCart, "SALES", "sales.create", "sales.complete"),
     Sales("Sales History", Icons.Filled.ReceiptLong, "SALES", "sales.view"),
+    Invoices("Invoices", Icons.Filled.Description, "SALES", "invoices.view"),
     Products("Products", Icons.Filled.Inventory2, "INVENTORY", "products.view"),
     Customers("Salesmen", Icons.Filled.People, "MANAGEMENT / REPORTS", "customers.view"),
     Printer("Printer", Icons.Filled.Print, "ACCOUNT"),
@@ -250,6 +252,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                     Tab.Dashboard -> DashboardScreen(api, session, { tab = it })
                     Tab.Sell -> SellScreen(api, printer, session, till)
                     Tab.Products -> ProductsScreen(api, session)
+                    Tab.Invoices -> InvoicesScreen(api, session)
                     Tab.Sales -> SalesScreen(api, printer)
                     Tab.Customers -> CustomersScreen(api, session)
                     Tab.Printer -> PrinterScreen(printer)

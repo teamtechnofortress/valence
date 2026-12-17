@@ -37,7 +37,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Hands the PDF to the phone's share sheet. */
-private fun sharePdf(context: Context, name: String, bytes: ByteArray) {
+fun sharePdf(context: Context, name: String, bytes: ByteArray) {
     val folder = File(context.cacheDir, "shared").apply { mkdirs() }
     folder.listFiles()?.forEach { it.delete() } // only the one being shared is kept
     val file = File(folder, name.replace(Regex("[^A-Za-z0-9._-]+"), "-") + ".pdf").apply { writeBytes(bytes) }
