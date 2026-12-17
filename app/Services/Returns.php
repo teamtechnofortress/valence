@@ -212,7 +212,7 @@ class Returns
         }
 
         // No more money goes back than money came in; the part bought with store credit returns as credit.
-        $moneyIn = (int) $sale->payments->where('method', '!=', Checkout::STORE_CREDIT)->sum('amount')
+        $moneyIn = (int) $sale->payments->where('method', '!=', Checkout::STORE_CREDIT)->where('is_deposit', false)->sum('amount')
             + (int) $sale->credit?->amount_paid - (int) $sale->returns->sum('money_back');
         $plan['money'] = max(0, min($plan['back'], $moneyIn));
         $plan['credit'] = $plan['back'] - $plan['money'];

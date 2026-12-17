@@ -104,7 +104,7 @@
       <tr><td class="label">{{ $sale->tax_name }} {{ $qty($sale->tax_rate) }}%{{ $sale->tax_mode === 'inclusive' ? ' (included)' : '' }}</td><td class="r">{{ money($sale->tax) }}</td></tr>
     @endif
     <tr class="total"><td>TOTAL</td><td class="r">{{ money($sale->total) }}</td></tr>
-    @foreach($sale->payments as $payment)<tr><td class="label">Paid</td><td class="r"><span class="badge">{{ strtoupper($payment->method) }}</span> {{ money($payment->amount) }}</td></tr>@endforeach
+    @foreach($sale->payments as $payment)<tr><td class="label">{{ $payment->is_deposit ? 'Kept as balance' : 'Paid' }}</td><td class="r"><span class="badge">{{ strtoupper($payment->method) }}</span> {{ money($payment->amount) }}</td></tr>@endforeach
     @if($sale->change_given)
       <tr><td class="label">Tendered</td><td class="r">{{ money($sale->amount_tendered) }}</td></tr>
       <tr><td class="label">Change</td><td class="r">{{ money($sale->change_given) }}</td></tr>

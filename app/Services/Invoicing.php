@@ -6,8 +6,12 @@ use App\Models\Customer;
 use App\Models\DeliveryNote;
 use App\Models\Driver;
 use App\Models\Invoice;
+use App\Models\Register;
 use App\Models\Sale;
 use App\Models\User;
+use App\Rules\NigerianPhone;
+use App\Support\Money;
+use App\Support\Quantity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -58,44 +62,104 @@ class Invoicing
         return $invoice;
     }
 
-    /** The customer has paid in full: now the drinks leave stock, the money is recorded and the delivery note is raised. */
-    public function markPaid(User $user, Invoice $invoice, string $method): Invoice
+    /**
+     * The customer has paid: the drinks leave stock, the money is recorded and the delivery note is raised.
+     * A part payment leaves the rest owing under Credits; anything above the total is kept as their balance.
+     *
+     * @param  array{method: string, type?: ?string, amount?: ?string}  $payment  amount blank means exactly the total
+     */
+    public function markPaid(User $user, Invoice $invoice, array $payment): Invoice
     {
         if (! $invoice->isAwaitingPayment()) {
             return $invoice;
         }
+        $method = (string) ($payment['method'] ?? '');
         if (! in_array($method, $this->paymentMethods($user->business_id), true)) {
             $this->fail('method', 'Choose how the customer paid.');
         }
+        DB::transaction(fn () => $this->receive($user, $invoice, $method, $payment));
+
+        return $invoice->refresh();
+    }
+
+    private function receive(User $user, Invoice $invoice, string $method, array $payment): void
+    {
         $quote = $invoice->quote;
         $driverId = $invoice->draft_driver_id;
+        $total = $invoice->quoted_total
+            ?? $this->checkout->quote($user, $invoice->draft_items, $invoice->discount_percent, $invoice->customer_id)['total'];
+
+        $part = ($payment['type'] ?? 'full') === 'part';
+        $typed = trim((string) ($payment['amount'] ?? ''));
+        $amount = $typed === '' && ! $part ? $total
+            : Money::parse(Quantity::normalize($typed) ?? $this->fail('amount', 'Enter the amount received.'));
+        if ($part && ($amount <= 0 || $amount >= $total)) {
+            $this->fail('amount', 'A part payment is more than nothing and less than '.money($total).'.');
+        }
+        if (! $part && $amount < $total) {
+            $this->fail('amount', 'That is less than '.money($total).'. Choose Part payment to leave the rest owing.');
+        }
+        $extra = max(0, $amount - $total);
+
+        // Owing or holding money needs a customer to hold it against.
+        $customerId = $invoice->customer_id;
+        if (! $customerId && ($part || $extra > 0)) {
+            $customerId = $this->saveBuyer($invoice)->id;
+        }
+        $today = $this->today($user->business_id);
 
         $this->checkout->complete($user, [
             'token' => 'inv-draft-'.$invoice->id,
             'items' => $invoice->draft_items,
-            'customer_id' => $invoice->customer_id,
+            'customer_id' => $customerId,
             'discount_type' => 'percent',
             'discount_value' => $invoice->discount_percent,
             'method' => $method,
-            'amount_paid' => '',
+            'amount_paid' => Money::toInput(min($amount, $total)),
+            'on_credit' => $part,
+            'due_date' => max($today, $invoice->due_date->toDateString()),
             'note' => 'Invoice',
-        ], function (Sale $sale) use ($user, $invoice, $driverId) {
+        ], function (Sale $sale) use ($user, $invoice, $driverId, $customerId, $method, $extra) {
             // Only if nobody paid or deleted it meanwhile.
-            $claimed = Invoice::whereKey($invoice->id)->whereNull('sale_id')->update(['sale_id' => $sale->id, 'draft_items' => null, 'draft_driver_id' => null]);
+            $claimed = Invoice::whereKey($invoice->id)->whereNull('sale_id')
+                ->update(['sale_id' => $sale->id, 'customer_id' => $customerId, 'draft_items' => null, 'draft_driver_id' => null]);
             if (! $claimed) {
                 $this->fail('invoice', 'This invoice changed while you were working on it. Check it and try again.');
             }
             $invoice->refresh();
+            if ($extra > 0) {
+                $this->keep($user, $sale, $method, $extra);
+            }
             $this->raise($user, $invoice);
             $this->sendOut($user, $sale, $invoice, Driver::whereKey($driverId)->where('is_active', true)->value('id'));
-            ActivityLogger::log('payment', 'Invoices', "{$invoice->number} marked paid ({$sale->number}), ".money($sale->total), $user);
+            $owed = $sale->total - $sale->amount_paid;
+            ActivityLogger::log('payment', 'Invoices', "{$invoice->number} ".($owed > 0 ? 'part paid' : 'marked paid')." ({$sale->number}), ".money($sale->amount_paid + $extra)
+                .($owed > 0 ? ', '.money($owed).' owing' : '').($extra > 0 ? ', '.money($extra).' kept as balance' : ''), $user);
         }, $quote ? [
             'prices' => array_column($quote['lines'], 'unit_price'),
             'discount' => $quote['discount'],
             'tax' => ['name' => $quote['tax_name'], 'rate' => $quote['tax_rate'], 'mode' => $quote['tax_mode']],
         ] : null);
+    }
 
-        return $invoice->refresh();
+    /** A one-time buyer who owes or has paid extra joins the customer list, without making a second copy. */
+    private function saveBuyer(Invoice $invoice): Customer
+    {
+        $phone = NigerianPhone::normalize($invoice->buyer_phone) ?? $invoice->buyer_phone;
+
+        return Customer::where('name', $invoice->buyer_name)->where('phone', $phone)->first()
+            ?? Customer::create(['name' => $invoice->buyer_name, 'phone' => $phone, 'status' => 'active', 'type' => 'customer']);
+    }
+
+    /** Money above the total: recorded as taken today, and held for the customer to spend later. */
+    private function keep(User $user, Sale $sale, string $method, int $extra): void
+    {
+        $money = ['method' => $method, 'amount' => $extra, 'user_id' => $user->id];
+        $sale->payments()->create($money + ['is_deposit' => true]);
+        if ($this->settings->get($user->business_id, 'cash_register')) {
+            $sale->registerEntries()->create($money + ['register_id' => Register::openFor($user, $sale->store_id)->id]);
+        }
+        Customer::whereKey($sale->customer_id)->increment('store_credit', $extra);
     }
 
     /** @return list<string> ways an invoice can be paid: money in hand, never more credit */

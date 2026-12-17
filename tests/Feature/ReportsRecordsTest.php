@@ -67,8 +67,8 @@ class ReportsRecordsTest extends TestCase
         $this->crate = BulkPrice::create(['business_id' => $bid, 'product_id' => $this->malt->id, 'bulk_unit' => 'Crate', 'units_per_bulk' => 24, 'price' => 850000]);
         $this->water = Product::create(['business_id' => $bid, 'name' => 'Water 75cl', 'sku' => 'WATER', 'unit' => 'Bottle',
             'cost' => 10000, 'selling_price' => 15000, 'stock' => 100, 'min_stock_level' => 200]);
-        $this->buyer = Customer::create(['business_id' => $bid, 'name' => 'Mama Nkechi', 'status' => 'active']);
-        $this->other = Customer::create(['business_id' => $bid, 'name' => 'Chidi Stores', 'status' => 'active']);
+        $this->buyer = Customer::create(['business_id' => $bid, 'name' => 'Mama Nkechi', 'type' => 'salesman', 'status' => 'active']);
+        $this->other = Customer::create(['business_id' => $bid, 'name' => 'Chidi Stores', 'type' => 'salesman', 'status' => 'active']);
         $this->supplier = Supplier::create(['business_id' => $bid, 'name' => 'Bottling Co']);
         $this->signedIn($this->owner);
     }

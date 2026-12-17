@@ -64,6 +64,7 @@ class Invoice extends Model
             $this->sale->status !== 'completed' => ['bad', ucfirst($this->sale->status)],
             ($this->sale->credit?->outstanding() ?? 0) === 0 => ['ok', 'Paid'],
             $this->due_date->toDateString() < $today => ['bad', 'Overdue'],
+            $this->sale->moneyReceived() > 0 => ['plan', 'Part paid'],
             default => ['plan', 'Unpaid'],
         };
     }

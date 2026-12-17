@@ -35,7 +35,7 @@ class CreditsTest extends TestCase
         $this->owner = $this->registerBusiness();
         $this->water = Product::create(['business_id' => $this->owner->business_id, 'name' => 'Water', 'sku' => 'WTR',
             'cost' => 5000, 'selling_price' => 10000, 'stock' => 100]);
-        $this->buyer = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Mama Nkechi', 'status' => 'active', 'phone' => '+2348031234567']);
+        $this->buyer = Customer::create(['business_id' => $this->owner->business_id, 'name' => 'Mama Nkechi', 'type' => 'salesman', 'status' => 'active', 'phone' => '+2348031234567']);
     }
 
     private function creditSale(string $deposit = '0'): Credit

@@ -40,3 +40,20 @@
   input.addEventListener('input',function(){sel=0;render()});
   bg.addEventListener('click',function(e){if(e.target===bg)close()});
 })();
+
+/* Mark as Paid: shows where the money typed in will go. The server does the real sums. */
+(function(){
+  var form=document.querySelector('[data-pay]');if(!form)return;
+  var total=Number(form.getAttribute('data-pay')),amount=form.querySelector('[name=amount]');
+  function naira(kobo){return '₦'+(kobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function show(){
+    var got=Math.round(Number(amount.value.replace(/,/g,''))*100)||0;
+    var set=function(name,v){form.querySelector('[data-pay-'+name+']').textContent=naira(v)};
+    set('invoice',Math.min(got,total));set('owed',Math.max(0,total-got));set('extra',Math.max(0,got-total));set('received',got);
+  }
+  form.querySelectorAll('[name=type]').forEach(function(r){r.addEventListener('change',function(){
+    if(r.value==='part'){amount.value='';amount.focus()}else{amount.value=(total/100).toFixed(2)}
+    show();
+  })});
+  amount.addEventListener('input',show);show();
+})();

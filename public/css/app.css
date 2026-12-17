@@ -236,3 +236,14 @@ body.lg{margin:0;min-height:100vh;display:flex;align-items:center;justify-conten
 .inv-total{font-weight:700;color:var(--primary)}
 .badge.unpaid{background:#fff3cd;color:#7a5b00}
 .btn.view{background:#007bff;border-color:#007bff;color:#fff;font-weight:600}.btn.view:hover{background:#0069d9}
+
+/* Receive payment on an invoice */
+.pay-box{background:#fff9f5;border:1px solid #ffd8c2;max-width:860px}
+.pay-type{display:inline-flex;gap:4px;background:#f1f1f1;border-radius:10px;padding:4px;margin-bottom:12px}
+.pay-type label{margin:0;cursor:pointer}.pay-type input{position:absolute;opacity:0;width:1px;height:1px}
+.pay-type span{display:block;padding:8px 16px;border-radius:8px;font-weight:600;color:#666}
+.pay-type input:checked+span{background:#fff;color:#111;box-shadow:0 1px 4px rgba(0,0,0,.14)}.pay-type input:focus-visible+span{outline:2px solid var(--primary)}
+.pay-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.pay-row>div{flex:1;min-width:200px}.pay-row select,.pay-row input{margin:0}
+.btn.pay{background:#28a745;border-color:#28a745;color:#fff;font-weight:700;padding-left:28px;padding-right:28px}.btn.pay:hover{background:#218838}
+.pay-chip{display:inline-block;border:1px solid #ffd0b5;border-radius:999px;padding:5px 16px;color:#c2410c;font-weight:700}
+.pay-goes{width:100%}.pay-goes .total td{font-weight:700;border-top:2px solid #ffd8c2}

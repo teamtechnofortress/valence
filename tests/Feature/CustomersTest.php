@@ -31,7 +31,7 @@ class CustomersTest extends TestCase
 
     private function add(array $over = []): Customer
     {
-        $this->signedIn($this->owner)->post('/customers', $over + ['name' => 'Mama Nkechi', 'type' => 'customer'])
+        $this->signedIn($this->owner)->post('/customers', $over + ['name' => 'Mama Nkechi', 'type' => 'salesman'])
             ->assertSessionHasNoErrors()->assertRedirect();
 
         return Customer::withoutGlobalScope('business')->latest('id')->firstOrFail();
@@ -69,6 +69,17 @@ class CustomersTest extends TestCase
     }
 
     // ---- Section 23 ----------------------------------------------------------
+
+    public function test_customers_and_salesmen_are_listed_on_separate_tabs(): void
+    {
+        $this->add(['name' => 'Sam Salesman']);
+        $this->add(['name' => 'Chief Okoro', 'type' => 'customer']);
+
+        $this->assertSame(['Sam Salesman'], $this->names(''));
+        $this->assertSame(['Chief Okoro'], $this->names('tab=customers'));
+        $this->get('/customers?tab=customers')->assertSee('Total customers')->assertSee('Add Customer')->assertDontSee('Import from Excel');
+        $this->get('/customers/create?type=customer')->assertSee('Add Customer')->assertSee('value="customer"', false);
+    }
 
     public function test_a_blocked_customer_cannot_get_a_new_credit_sale_and_keeps_history(): void
     {

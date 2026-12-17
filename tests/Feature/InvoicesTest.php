@@ -178,7 +178,7 @@ class InvoicesTest extends TestCase
         $this->assertSame(self::TOTAL, $this->signedIn($this->owner)->get('/credits')->viewData('cards')['owed']);
 
         $this->pay($invoice, '10000');
-        $this->assertSame('Unpaid', $this->wording($invoice));
+        $this->assertSame('Part paid', $this->wording($invoice));
         $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertSee('₦8,275.00')->assertSee('Share on WhatsApp')->assertSee('wa.me/2348031234567', false);
 
         $this->pay($invoice, '8275');
@@ -256,6 +256,57 @@ class InvoicesTest extends TestCase
         $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash'])->assertSessionHasErrors('items');
         $this->assertSame(240.0, $this->stock());
         $this->assertNull($invoice->fresh()->sale_id);
+    }
+
+    public function test_a_part_payment_sends_the_drinks_and_leaves_the_balance_owing(): void
+    {
+        $invoice = $this->invoice();
+        foreach (['', '0', '18275', 'abc'] as $amount) {
+            $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash', 'type' => 'part', 'amount' => $amount])->assertSessionHasErrors('amount');
+        }
+        $this->assertSame(240.0, $this->stock());
+
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash', 'type' => 'part', 'amount' => '10,000'])->assertSessionHasNoErrors();
+        $invoice = $invoice->fresh();
+
+        $this->assertSame(192.0, $this->stock());
+        $this->assertSame([1000000, 'partial'], [$this->sale($invoice)->amount_paid, $this->sale($invoice)->payment_status]);
+        $this->assertSame([self::TOTAL - 1000000, '2026-12-10'], [$this->credit($invoice)->outstanding(), $this->credit($invoice)->due_date->toDateString()]);
+        $this->assertSame('Part paid', $this->wording($invoice));
+        $this->assertNotNull($this->note($invoice));
+        $this->signedIn($this->owner)->get("/invoices/{$invoice->id}")->assertOk()->assertSee('Paid when the drinks left')->assertSee('₦8,275.00');
+
+        $this->pay($invoice, '8275');
+        $this->assertSame('Paid', $this->wording($invoice));
+    }
+
+    public function test_money_above_the_total_is_kept_as_the_customers_balance(): void
+    {
+        $invoice = $this->invoice();
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Bank Transfer', 'type' => 'full', 'amount' => '100'])->assertSessionHasErrors('amount');
+        $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Bank Transfer', 'type' => 'full', 'amount' => '20000'])->assertSessionHasNoErrors();
+        $invoice = $invoice->fresh();
+
+        $this->assertSame(2000000 - self::TOTAL, $this->buyer->fresh()->store_credit);
+        $sale = $this->sale($invoice);
+        $this->assertSame([self::TOTAL, self::TOTAL, 2000000], [$sale->total, $sale->amount_paid, (int) $sale->payments()->withoutGlobalScopes()->sum('amount')]);
+        $this->assertSame('Paid', $this->wording($invoice));
+        $this->signedIn($this->owner)->get("/sales/{$sale->id}")->assertOk()->assertSee('Extra kept as balance');
+    }
+
+    public function test_a_one_time_customer_who_pays_part_joins_the_customer_list_once(): void
+    {
+        $buyer = ['customer_id' => 'new', 'buyer_name' => 'Chief Okoro', 'buyer_phone' => '0803 000 1111'];
+        foreach ([1, 2] as $round) {
+            $invoice = $this->invoice($buyer);
+            $this->assertSame($round, Customer::withoutGlobalScope('business')->count(), 'not added before paying');
+            $this->post("/invoices/{$invoice->id}/paid", ['method' => 'Cash', 'type' => 'part', 'amount' => '1000'])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(2, Customer::withoutGlobalScope('business')->count());
+        $added = Customer::withoutGlobalScope('business')->where('name', 'Chief Okoro')->firstOrFail();
+        $this->assertSame($added->id, $invoice->fresh()->customer_id);
+        $this->assertSame(2, Credit::withoutGlobalScope('business')->where('customer_id', $added->id)->count());
     }
 
     // ---- Tabs and filters ----------------------------------------------------
@@ -365,7 +416,7 @@ class InvoicesTest extends TestCase
         $this->signedIn($this->owner)->post("/invoices/{$invoice->id}/cancel", ['confirm' => '1'])->assertSessionHasErrors('invoice');
         $this->signedIn($this->owner)->delete("/invoices/{$invoice->id}")->assertSessionHasErrors('invoice');
         $this->assertSame(192.0, $this->stock());
-        $this->assertSame('Unpaid', $this->wording($invoice));
+        $this->assertSame('Part paid', $this->wording($invoice));
     }
 
     public function test_there_is_only_ever_one_live_delivery_note(): void

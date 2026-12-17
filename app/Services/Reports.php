@@ -408,7 +408,7 @@ class Reports
             }
         };
         $methods = [];
-        foreach ($sale->payments as $p) {
+        foreach ($sale->payments->where('is_deposit', false) as $p) {
             $add($p->method, (int) $p->amount);
             $methods[] = $p->method;
         }

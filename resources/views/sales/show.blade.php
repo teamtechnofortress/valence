@@ -75,7 +75,7 @@
       <tr><td>Less returns</td><td class="right">-{{ money($sale->returned_total) }}</td></tr>
       <tr><td><b>Net total</b></td><td class="right"><b>{{ money($sale->netTotal()) }}</b></td></tr>
     @endif
-    @foreach($sale->payments as $payment)<tr><td>Paid — {{ $payment->method }}</td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
+    @foreach($sale->payments as $payment)<tr><td>{{ $payment->is_deposit ? 'Extra kept as balance' : 'Paid' }} — {{ $payment->method }}</td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
     @if($sale->credit)
       @foreach($sale->credit->payments as $payment)<tr><td>Paid later — {{ $payment->method }} <span class="muted small">{{ fmt_date($payment->paid_at) }}</span></td><td class="right">{{ money($payment->amount) }}</td></tr>@endforeach
       @if($sale->credit->status === 'cancelled')

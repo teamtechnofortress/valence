@@ -132,11 +132,18 @@ class InvoiceController extends Controller
 
     public function paid(Request $request, Invoice $invoice)
     {
-        $v = $request->validate(['method' => ['required', 'string', 'max:60']], ['method.required' => 'Choose how the customer paid.']);
-        $invoice = $this->invoicing->markPaid($request->user(), $invoice, $v['method']);
+        $v = $request->validate([
+            'method' => ['required', 'string', 'max:60'],
+            'type' => ['nullable', 'in:full,part'],
+            'amount' => ['nullable', 'string', 'max:20'],
+        ], ['method.required' => 'Choose how the customer paid.']);
+        $invoice = $this->invoicing->markPaid($request->user(), $invoice, $v);
         $note = $invoice->deliveryNote()->first();
 
-        return redirect()->route('invoices.show', $invoice)->with('success', "{$invoice->number} marked as paid. The drinks have left stock".($note ? " and delivery note {$note->number} was raised." : '.'));
+        $owed = $invoice->sale->credit?->outstanding() ?? 0;
+        $done = $owed > 0 ? 'part paid, '.money($owed).' owing' : 'marked as paid';
+
+        return redirect()->route('invoices.show', $invoice)->with('success', "{$invoice->number} {$done}. The drinks have left stock".($note ? " and delivery note {$note->number} was raised." : '.'));
     }
 
     public function cancel(Request $request, Invoice $invoice)

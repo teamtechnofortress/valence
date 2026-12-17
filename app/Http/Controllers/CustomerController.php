@@ -19,8 +19,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
- * Customers — /customers (spec Section 11). Salesmen are kept here too (client's rule: either
- * may be the buyer or debtor). Money owed is only shown to roles that may view credit sales.
+ * Salesmen and customers — /customers (spec Section 11), on separate tabs (client's rule). Either
+ * may be the buyer or debtor. Money owed is only shown to roles that may view credit sales.
  */
 class CustomerController extends Controller
 {
@@ -37,7 +37,8 @@ class CustomerController extends Controller
             $status = null;
         }
 
-        $base = fn () => Customer::query();
+        $type = $request->query('tab') === 'customers' ? 'customer' : Customer::SALESMAN;
+        $base = fn () => Customer::where('type', $type);
 
         $customers = $base()->with('group')->search($q)
             ->when($status === 'active', fn (Builder $w) => $w->where('status', 'active'))
@@ -49,7 +50,8 @@ class CustomerController extends Controller
             ->paginate(25)->withQueryString();
 
         return view('customers.index', [
-            'tab' => 'customers',
+            'tab' => $type === Customer::SALESMAN ? 'salesmen' : 'customers',
+            'type' => $type,
             'customers' => $customers,
             'q' => $q,
             'status' => $status,
@@ -66,9 +68,11 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return view('customers.form', $this->formData(new Customer(['status' => 'active', 'type' => Customer::SALESMAN])));
+        $type = $request->query('type') === 'customer' ? 'customer' : Customer::SALESMAN;
+
+        return view('customers.form', $this->formData(new Customer(['status' => 'active', 'type' => $type])));
     }
 
     public function store(Request $request)

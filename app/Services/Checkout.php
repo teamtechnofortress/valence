@@ -138,7 +138,7 @@ class Checkout
 
         $dueDate = null;
         if ($pay['owed'] > 0) {
-            $dueDate = $this->creditTerms($user, $customer, $input, $soldAt);
+            $dueDate = $this->creditTerms($user, $customer, $input, $soldAt, $agreed !== null);
         }
 
         try {
@@ -423,7 +423,7 @@ class Checkout
         return ['payments' => $payments, 'owed' => $owed, 'tendered' => $tendered, 'change' => $change];
     }
 
-    private function creditTerms(User $user, ?Customer $customer, array $input, array $soldAt): string
+    private function creditTerms(User $user, ?Customer $customer, array $input, array $soldAt, bool $invoiced = false): string
     {
         if (! $customer) {
             $this->fail('customer_id', 'A credit sale needs a registered salesman, not Walk-in Customer.');
@@ -441,7 +441,8 @@ class Checkout
             $this->fail('due_date', 'The due date cannot be before the sale date.');
         }
 
-        if ($this->codes->required($user, 'credit_sale') && ! $this->codes->verify($user, 'credit_sale', (string) ($input['auth_code'] ?? ''))) {
+        // An invoice is paid without a code, whether in full or in part.
+        if (! $invoiced && $this->codes->required($user, 'credit_sale') && ! $this->codes->verify($user, 'credit_sale', (string) ($input['auth_code'] ?? ''))) {
             $this->fail('auth_code', 'Enter a valid authorization code for this credit sale.');
         }
 

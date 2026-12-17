@@ -61,6 +61,10 @@
   @if($invoice->isAwaitingPayment())<p class="help">Nothing has left stock yet. These prices stay as agreed when it is paid.</p>@endif
 </div>
 
+@if($sale?->credit && $sale->payments->isNotEmpty())
+<div class="card"><table><tbody><tr><td class="muted">Paid when the drinks left</td><td class="right">{{ money($sale->amount_paid) }}</td></tr></tbody></table></div>
+@endif
+
 @if($sale?->credit?->payments->isNotEmpty())
 <div class="card table-scroll">
   <h2>Payments</h2>
@@ -81,14 +85,32 @@
 
 @if($instructions)<div class="card"><h2>Payment instructions</h2><div style="white-space:pre-line">{{ $instructions }}</div></div>@endif
 
-@if($invoice->isAwaitingPayment() && ! $problem && $user->hasPermission('invoices.create'))
-<form class="card" style="max-width:620px" method="POST" action="{{ route('invoices.paid', $invoice) }}" onsubmit="return confirm('Has {{ $invoice->number }} been paid in full?')">@csrf
-  <h2>Mark as Paid</h2>
-  <p class="help">Press this only after the customer has paid {{ $sums ? money($sums['total']) : '' }} in full. The drinks then leave stock, the money is recorded and a delivery note is raised.</p>
-  <label for="method">Paid by <span class="req">*</span></label>
-  <select id="method" name="method" required><option value="">Choose how they paid</option>@foreach($methods as $method)<option @selected(old('method') === $method)>{{ $method }}</option>@endforeach</select>
+@if($invoice->isAwaitingPayment() && ! $problem && $sums && $user->hasPermission('invoices.create'))
+@php $type = old('type', 'full'); @endphp
+<form class="card pay-box" method="POST" action="{{ route('invoices.paid', $invoice) }}" data-pay="{{ $sums['total'] }}" onsubmit="return confirm('Record this payment for {{ $invoice->number }}? The drinks will leave stock.')">@csrf
+  <h2>Receive Payment &amp; Complete Sale</h2>
+  <p class="help">This takes the drinks out of stock and records a real sale. For a <b>part payment</b>, enter what the customer paid now; the rest is owed and collected later under Credits. Anything over the total is kept as the customer's balance.</p>
+  <div class="pay-type" role="radiogroup" aria-label="Full or part payment">
+    <label><input type="radio" name="type" value="full" @checked($type === 'full')><span>Full payment</span></label>
+    <label><input type="radio" name="type" value="part" @checked($type === 'part')><span>Part payment</span></label>
+  </div>
+  <div class="pay-row">
+    <div><label for="method">Payment method</label>
+      <select id="method" name="method" required><option value="">Choose how they paid</option>@foreach($methods as $method)<option @selected(old('method') === $method)>{{ $method }}</option>@endforeach</select></div>
+    <div><label for="amount">Amount received ₦</label>
+      <input type="text" inputmode="decimal" id="amount" name="amount" value="{{ old('amount', \App\Support\Money::toInput($sums['total'])) }}" autocomplete="off" required></div>
+    <button class="btn pay">Mark as Paid</button>
+  </div>
   @error('method')<p class="err">{{ $message }}</p>@enderror
-  <div class="actions"><button class="btn primary">Mark as Paid</button></div>
+  @error('amount')<p class="err">{{ $message }}</p>@enderror
+  <p class="pay-chip">Invoice total · {{ money($sums['total']) }}</p>
+  <table class="pay-goes"><tbody>
+    <tr><td>This invoice · {{ $invoice->number }}</td><td class="right" data-pay-invoice>{{ money($sums['total']) }}</td></tr>
+    <tr><td>Still owed after this</td><td class="right" data-pay-owed>{{ money(0) }}</td></tr>
+    <tr><td>Kept as {{ $invoice->buyerName() }}'s balance</td><td class="right" data-pay-extra>{{ money(0) }}</td></tr>
+    <tr class="total"><td>Total received</td><td class="right" data-pay-received>{{ money($sums['total']) }}</td></tr>
+  </tbody></table>
+  @if($invoice->isOneTime())<p class="help">If they pay only part, or pay extra, they are added to your customer list automatically.</p>@endif
 </form>
 @endif
 
