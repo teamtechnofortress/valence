@@ -37,6 +37,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Store
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
@@ -69,6 +91,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -111,10 +134,32 @@ class Session(json: JSONObject) {
 enum class Tab(val title: String, val icon: ImageVector, val section: String, vararg val needs: String) {
     Dashboard("Dashboard", Icons.Filled.Dashboard, "", "dashboard.view"),
     Sell("New Sale", Icons.Filled.AddShoppingCart, "SALES", "sales.create", "sales.complete"),
+    Saved("Saved Sales", Icons.Filled.Pause, "SALES", "sales.create", "sales.complete"),
     Sales("Sales History", Icons.Filled.ReceiptLong, "SALES", "sales.view"),
+    Returns("Returns & Cancellations", Icons.Filled.Replay, "SALES", "returns.view"),
+    Credits("Credit Sales & Debts", Icons.Filled.Payments, "SALES", "credits.view"),
     Invoices("Invoices", Icons.Filled.Description, "SALES", "invoices.view"),
+    Register("Cash Register", Icons.Filled.PointOfSale, "SALES", "registers.view"),
     Products("Products", Icons.Filled.Inventory2, "INVENTORY", "products.view"),
+    Categories("Categories", Icons.Filled.Category, "INVENTORY", "categories.view"),
+    StockCount("Stock Count", Icons.Filled.FactCheck, "INVENTORY", "stock_adjustments.create"),
+    Adjustments("Stock Adjustments", Icons.Filled.SwapHoriz, "INVENTORY", "stock_adjustments.view"),
+    Damaged("Damaged Stock", Icons.Filled.BrokenImage, "INVENTORY", "stock_adjustments.view"),
+    Batches("Batches & Expiry", Icons.Filled.Schedule, "INVENTORY", "products.view"),
+    Crates("Empty Crates", Icons.Filled.Widgets, "INVENTORY", "crates.view"),
+    Deliveries("Deliveries", Icons.Filled.LocalShipping, "INVENTORY", "deliveries.view"),
+    Purchases("Purchases", Icons.Filled.ShoppingBag, "PURCHASES", "purchases.view"),
+    PurchaseOrders("Purchase Orders", Icons.Filled.ListAlt, "PURCHASES", "purchase_orders.view"),
+    Prices("Price Overview", Icons.Filled.SwapVert, "PURCHASES", "purchases.view"),
+    Suppliers("Suppliers", Icons.Filled.Store, "PURCHASES", "suppliers.view"),
     Customers("Salesmen", Icons.Filled.People, "MANAGEMENT / REPORTS", "customers.view"),
+    Expenses("Expenses", Icons.Filled.Receipt, "MANAGEMENT / REPORTS", "expenses.view"),
+    Reports("Reports", Icons.Filled.BarChart, "MANAGEMENT / REPORTS", "reports.view"),
+    Team("Team", Icons.Filled.Group, "ADMINISTRATION", "team.view"),
+    Roles("Roles", Icons.Filled.VpnKey, "ADMINISTRATION", "roles.view"),
+    Logs("Activity Logs", Icons.Filled.History, "ADMINISTRATION", "logs.view"),
+    MyAccount("My Account", Icons.Filled.AccountCircle, "ACCOUNT"),
+    Settings("Settings", Icons.Filled.Settings, "ACCOUNT", "settings.view"),
     Printer("Printer", Icons.Filled.Print, "ACCOUNT"),
 }
 
@@ -158,7 +203,7 @@ private fun App(api: Api, printer: Printer) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> Unit) {
-    val tabs = Tab.entries.filter { session.can(*it.needs) }
+    val tabs = Tab.entries.filter { it.needs.isEmpty() || session.can(*it.needs) }
     val first = tabs.firstOrNull()
     var tab by remember { mutableStateOf(first) }
     var userMenu by remember { mutableStateOf(false) }
@@ -177,6 +222,15 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
             runCatching { api.post("/logout") }
             api.token = null
             signOut()
+        }
+    }
+
+    fun pick(item: Tab) {
+        val page = webPages[item]
+        if (page == null) {
+            tab = item
+        } else {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(session.webUrl.trimEnd('/') + page))) }
         }
     }
 
@@ -248,6 +302,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
             },
         ) { padding ->
             Box(Modifier.padding(padding)) {
+                key(tab) {
                 when (tab) {
                     Tab.Dashboard -> DashboardScreen(api, session, { tab = it })
                     Tab.Sell -> SellScreen(api, printer, session, till)
@@ -255,8 +310,11 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                     Tab.Invoices -> InvoicesScreen(api, session)
                     Tab.Sales -> SalesScreen(api, printer)
                     Tab.Customers -> CustomersScreen(api, session)
+                    Tab.Reports -> ReportsScreen(api)
                     Tab.Printer -> PrinterScreen(printer)
                     null -> Note("Your role has no screens in the app. Use the website.")
+                    else -> modules[tab]?.let { ModuleScreen(api, it) }
+                }
                 }
             }
         }
@@ -266,7 +324,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 840.dp) {
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(250.dp)) { Menu { tab = it } }
+                Box(Modifier.width(250.dp)) { Menu(::pick) }
                 Box(Modifier.weight(1f)) { Page(true) }
             }
         } else {
@@ -274,7 +332,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                 drawerState = drawer,
                 drawerContent = {
                     ModalDrawerSheet(drawerContainerColor = Color.Transparent, modifier = Modifier.width(290.dp)) {
-                        Menu { tab = it; scope.launch { drawer.close() } }
+                        Menu { pick(it); scope.launch { drawer.close() } }
                     }
                 },
             ) { Page(false) }

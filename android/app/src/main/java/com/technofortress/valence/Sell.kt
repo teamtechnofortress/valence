@@ -2,6 +2,7 @@ package com.technofortress.valence
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -247,8 +248,7 @@ private fun ProductPicker(till: TillState, data: JSONObject, error: String?, mod
                 Panel(Modifier.alpha(if (out) 0.5f else 1f), onClick = {
                     when {
                         out -> status = "${item.name} is out of stock"
-                        item.variants.isNotEmpty() || item.tiers.isNotEmpty() -> choosing = item to null
-                        else -> add(item, null)
+                        else -> choosing = item to null
                     }
                 }) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -285,8 +285,17 @@ private fun ProductPicker(till: TillState, data: JSONObject, error: String?, mod
                 val names = listOf("Single ${item.unit}") + item.tiers.map { "${it.unit} of ${it.per} · ${naira(it.price)}" }
                 Choice("Sell as", names, tier?.let { "${it.unit} of ${it.per}" } ?: names.first()) { tier = if (it == 0) null else item.tiers[it - 1] }
             }
-            Field("Quantity", quantity, { quantity = it }, number = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalIconButton(onClick = { quantity = plain(maxOf(1.0, (quantity.toDoubleOrNull() ?: 1.0) - 1)) }) {
+                    Icon(Icons.Filled.Remove, contentDescription = "One less")
+                }
+                Box(Modifier.weight(1f)) { Field("Quantity", quantity, { quantity = it }, number = true) }
+                FilledTonalIconButton(onClick = { quantity = plain((quantity.toDoubleOrNull() ?: 0.0) + 1) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "One more")
+                }
+            }
             Figure("Price", naira(tier?.price ?: variant?.price ?: item.price), true)
+            if (item.type == "product") Figure("In stock", "${plain(variant?.stock ?: item.stock)} ${item.unit}", false)
         }
     }
 }

@@ -20,8 +20,8 @@ android {
         applicationId = "com.technofortress.valence"
         minSdk = (property("VALENCE_MIN_SDK") as String).toInt()
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 10
+        versionName = "1.3.3"
         buildConfigField("String", "SERVER_URL", "\"${property("VALENCE_URL")}\"")
     }
     signingConfigs {
