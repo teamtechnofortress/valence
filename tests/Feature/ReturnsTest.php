@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\ApiToken;
 use App\Models\BulkPrice;
 use App\Models\Credit;
 use App\Models\Customer;
+use App\Models\HeldLoad;
 use App\Models\Product;
 use App\Models\RegisterEntry;
 use App\Models\Sale;
@@ -423,5 +425,136 @@ class ReturnsTest extends TestCase
         $this->assertSame(23, $this->role($this->owner, 'Store Keeper')->permissionCount());
         $this->assertNotContains('returns.create', $this->role($this->owner, 'Manager')->permissionKeys());
         $this->assertContains('returns.view', $this->role($this->owner, 'Manager')->permissionKeys());
+    }
+    // ---- Unsold drinks held for a salesman -----------------------------------
+
+    private function hold(Sale $sale, string $qty, ?User $user = null): TestResponse
+    {
+        return $this->signedIn($user ?? $this->owner)->from('/sales/returns/create')->post('/sales/returns', [
+            'sale' => $sale->id,
+            'token' => (string) Str::uuid(),
+            'action' => 'hold',
+            'qty' => [$sale->items->first()->id => $qty],
+            'confirm' => '1',
+        ]);
+    }
+
+    private function release(HeldLoad $held, string $action, ?string $qty = null, ?User $user = null): TestResponse
+    {
+        return $this->signedIn($user ?? $this->owner)->from('/sales/returns/held')->post("/sales/returns/held/{$held->id}", [
+            'action' => $action, 'qty' => $qty, 'token' => (string) Str::uuid(),
+        ]);
+    }
+
+    public function test_holding_unsold_drinks_changes_neither_stock_nor_debt(): void
+    {
+        $edwin = $this->buyer('Edwin', 'salesman');
+        $sale = $this->sellOnCredit(10, $edwin);
+        $debt = $sale->credit()->first()->outstanding();
+
+        $this->hold($sale, '3')->assertSessionHasNoErrors()->assertRedirect(route('sales.returns.held'));
+
+        $this->assertSame(240 - 0.0, $this->stock(), 'nothing goes back on the shelf');
+        $this->assertSame($debt, $sale->credit()->first()->outstanding(), 'the value stays on his debt');
+        $this->assertSame(0, SaleReturn::count());
+        $held = HeldLoad::firstOrFail();
+        $this->assertSame('3', $held->remaining());
+        $this->get('/sales/returns/held')->assertOk()->assertSee('Edwin')->assertSee('Malt 33cl');
+    }
+
+    public function test_only_what_is_still_with_the_salesman_can_be_held_or_returned(): void
+    {
+        $sale = $this->sellOnCredit(10, $this->buyer('Edwin', 'salesman'));
+        $this->hold($sale, '8')->assertSessionHasNoErrors();
+
+        $this->hold($sale, '3')->assertSessionHasErrors('qty');
+        $this->giveBack($this->owner, $sale, '3')->assertSessionHasErrors('qty');
+        $this->giveBack($this->owner, $sale, '2')->assertSessionHasNoErrors();
+    }
+
+    public function test_held_drinks_returned_to_stock_come_off_what_he_owes(): void
+    {
+        $sale = $this->sellOnCredit(10, $this->buyer('Edwin', 'salesman'));
+        $debt = $sale->credit()->first()->outstanding();
+        $this->hold($sale, '4');
+        $held = HeldLoad::firstOrFail();
+
+        $this->release($held, 'stock', '1')->assertSessionHasNoErrors();
+
+        $this->assertSame(240 + 24.0, $this->stock());
+        $this->assertSame($debt - self::CRATE, $sale->credit()->first()->outstanding());
+        $this->assertSame('3', $held->fresh()->remaining());
+
+        $this->release($held, 'stock')->assertSessionHasNoErrors();
+        $this->assertSame(240 + 96.0, $this->stock());
+        $this->assertSame($debt - self::CRATE * 4, $sale->credit()->first()->outstanding());
+        $this->get('/sales/returns/held')->assertSee('Nothing is being held for anyone.');
+    }
+
+    public function test_held_drinks_that_were_already_paid_for_go_to_his_wallet(): void
+    {
+        $edwin = $this->buyer('Edwin', 'salesman');
+        $sale = $this->sellCrates(10, ['customer_id' => $edwin->id]);
+        $this->hold($sale, '2');
+
+        $this->release(HeldLoad::firstOrFail(), 'stock')->assertSessionHasNoErrors();
+
+        $this->assertSame(240 + 48.0, $this->stock());
+        $this->assertSame(self::CRATE * 2, $edwin->fresh()->store_credit);
+    }
+
+    public function test_marking_held_drinks_sold_leaves_stock_and_debt_alone(): void
+    {
+        $sale = $this->sellOnCredit(10, $this->buyer('Edwin', 'salesman'));
+        $debt = $sale->credit()->first()->outstanding();
+        $this->hold($sale, '2');
+        $held = HeldLoad::firstOrFail();
+
+        $this->release($held, 'sold')->assertSessionHasNoErrors();
+
+        $this->assertSame('0', $held->fresh()->remaining());
+        $this->assertSame(0, SaleReturn::count());
+        $this->assertSame($debt, $sale->credit()->first()->outstanding());
+        $this->assertSame(240.0, $this->stock());
+    }
+
+    public function test_the_same_return_to_stock_form_sent_twice_only_counts_once(): void
+    {
+        $sale = $this->sellOnCredit(10, $this->buyer('Edwin', 'salesman'));
+        $this->hold($sale, '4');
+        $held = HeldLoad::firstOrFail();
+        $token = (string) Str::uuid();
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->signedIn($this->owner)->post("/sales/returns/held/{$held->id}", ['action' => 'stock', 'qty' => '1', 'token' => $token])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(240 + 24.0, $this->stock());
+        $this->assertSame('3', $held->fresh()->remaining());
+    }
+
+    public function test_the_phone_can_hold_list_and_return_unsold_drinks_to_stock(): void
+    {
+        $sale = $this->sellOnCredit(10, $this->buyer('Edwin', 'salesman'));
+        $debt = $sale->credit()->first()->outstanding();
+        $itemId = $sale->items->first()->id;
+        $phone = fn (User $user) => $this->withToken(ApiToken::issue($user, 'Test phone'));
+        auth()->logout();
+
+        $phone($this->keeper)->getJson("/api/v1/returns/sales/{$sale->id}")->assertOk()->assertJsonPath('items.0.left', '10');
+        $phone($this->keeper)->postJson('/api/v1/returns/hold', ['sale' => $sale->id, 'qty' => [$itemId => '4']])->assertCreated();
+        $phone($this->keeper)->getJson("/api/v1/returns/sales/{$sale->id}")->assertJsonPath('items.0.left', '6');
+        $phone($this->keeper)->getJson('/api/v1/returns/held')->assertOk()->assertJsonPath('data.0.customer', 'Edwin')->assertJsonPath('data.0.remaining', '4');
+
+        $heldId = HeldLoad::firstOrFail()->id;
+        $phone($this->keeper)->postJson("/api/v1/returns/held/{$heldId}", ['action' => 'stock', 'qty' => '4'])->assertOk();
+
+        $this->assertSame(240 + 96.0, $this->stock());
+        $this->assertSame($debt - self::CRATE * 4, $sale->credit()->first()->outstanding());
+        $phone($this->keeper)->getJson('/api/v1/returns/held')->assertJsonCount(0, 'data');
+
+        $manager = $this->addMember($this->owner, 'Manager');
+        auth()->logout();
+        $phone($manager)->postJson('/api/v1/returns/hold', ['sale' => $sale->id, 'qty' => [$itemId => '1']])->assertForbidden();
     }
 }

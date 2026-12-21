@@ -165,6 +165,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/sales/returns', [ReturnController::class, 'index'])->middleware('permission:returns.view')->name('sales.returns');
         Route::get('/sales/returns/create', [ReturnController::class, 'create'])->middleware('permission:returns.create')->name('sales.returns.create');
         Route::post('/sales/returns', [ReturnController::class, 'store'])->middleware('permission:returns.create')->name('sales.returns.store');
+        Route::get('/sales/returns/held', [ReturnController::class, 'held'])->middleware('permission:returns.view')->name('sales.returns.held');
+        Route::post('/sales/returns/held/{heldLoad}', [ReturnController::class, 'release'])->middleware('permission:returns.create')->whereNumber('heldLoad')->name('sales.returns.held.release');
         Route::get('/sales/returns/{saleReturn}', [ReturnController::class, 'show'])->middleware('permission:returns.view')->whereNumber('saleReturn')->name('sales.returns.show');
 
         // Cash Register (Section 8)

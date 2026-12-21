@@ -308,6 +308,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                     Tab.Sell -> SellScreen(api, printer, session, till)
                     Tab.Products -> ProductsScreen(api, session)
                     Tab.Invoices -> InvoicesScreen(api, session)
+                    Tab.Returns -> ReturnsScreen(api, session)
                     Tab.Sales -> SalesScreen(api, printer)
                     Tab.Customers -> CustomersScreen(api, session)
                     Tab.Reports -> ReportsScreen(api)

@@ -77,7 +77,7 @@ private fun Figure(label: String, value: String, colour: Color, modifier: Modifi
 }
 
 @Composable
-private fun Chips(options: List<Pair<String, String>>, selected: String, pick: (String) -> Unit) {
+fun Chips(options: List<Pair<String, String>>, selected: String, pick: (String) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
             FilterChip(

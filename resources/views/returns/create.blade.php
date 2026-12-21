@@ -51,11 +51,11 @@
       <thead><tr><th>Item</th><th>Sold</th><th>Already returned</th><th style="width:160px">Quantity now</th></tr></thead>
       <tbody>
       @foreach($sale->items as $item)
-        @php $left = (float) $item->quantity - (float) $item->returned_quantity; @endphp
+        @php $left = (float) $item->quantity - (float) $item->returned_quantity - (float) $sale->heldLoads->where('sale_item_id', $item->id)->sum(fn ($h) => $h->remainingMilli() / 1000); @endphp
         <tr>
           <td>{{ $item->name }}</td>
           <td>{{ $qty($item->quantity) }}{{ $item->bulk_unit ? ' '.$item->bulk_unit.' of '.$item->units_per_bulk : '' }}</td>
-          <td>{{ $qty($item->returned_quantity) }}@if($item->swapped_quantity > 0) <span class="muted small">({{ $qty($item->swapped_quantity) }} swapped)</span>@endif</td>
+          <td>{{ $qty($item->returned_quantity) }}@if($sale->heldLoads->where('sale_item_id', $item->id)->sum(fn ($h) => $h->remainingMilli()) > 0) <span class="muted small">({{ $qty($sale->heldLoads->where('sale_item_id', $item->id)->sum(fn ($h) => $h->remainingMilli()) / 1000) }} held)</span>@endif @if($item->swapped_quantity > 0) <span class="muted small">({{ $qty($item->swapped_quantity) }} swapped)</span>@endif</td>
           <td><input type="text" name="qty[{{ $item->id }}]" inputmode="decimal" aria-label="Quantity of {{ $item->name }}" data-left="{{ $qty($left) }}"
                 value="{{ is_scalar($input['qty'][$item->id] ?? '') ? ($input['qty'][$item->id] ?? '') : '' }}" placeholder="0" @disabled($left <= 0)></td>
         </tr>
@@ -64,9 +64,16 @@
     </table>
     <button type="button" class="btn sm" id="all-items">Everything (cancel the order)</button>
 
+    <label for="action">What happens to the drinks?</label>
+    <select id="action" name="action">
+      <option value="stock" @selected($input['action'] === 'stock')>Return to stock</option>
+      <option value="hold" @selected($input['action'] === 'hold')>Hold for the salesman (unstocked)</option>
+    </select>
+    <div class="help">Hold keeps the drinks aside for him: stock does not change and their value stays on what he owes.</div>
+
     <div class="grid-2">
       <div><label for="reason">Reason <span class="req">*</span></label>
-        <select id="reason" name="reason" required><option value="">Choose…</option>
+        <select id="reason" name="reason"><option value="">Choose…</option>
           @foreach(\App\Models\SaleReturn::REASONS as $key => $label)<option value="{{ $key }}" @selected($input['reason'] === $key)>{{ $label }}</option>@endforeach
         </select>
         <div class="help">Damaged drinks are swapped for the same drink. The sale amount does not change.</div></div>
@@ -83,7 +90,28 @@
 
   @if($problem)<div class="banner error" role="alert">{{ $problem }}</div>@endif
 
-  @if($plan)
+  @if($plan && ($plan['hold'] ?? false))
+    <form class="card" method="POST" action="{{ route('sales.returns.store') }}" id="confirm-form">
+      @csrf
+      <h2>Hold for the salesman</h2>
+      <ul>
+        @foreach($plan['lines'] as $line)
+          <li>{{ $line['quantity'] }} × {{ $line['item']->name }} — kept aside for him, not added to stock</li>
+        @endforeach
+      </ul>
+      <table class="mini" style="max-width:420px">
+        <tr><td>Value of these drinks</td><td class="right"><b>{{ money($plan['value']) }}</b></td></tr>
+        <tr><td>Stock</td><td class="right">Unchanged</td></tr>
+        <tr><td>His debt</td><td class="right">Unchanged (still includes these drinks)</td></tr>
+      </table>
+      <input type="hidden" name="sale" value="{{ $sale->id }}">
+      <input type="hidden" name="token" value="{{ $token }}">
+      <input type="hidden" name="action" value="hold">
+      @foreach($plan['lines'] as $id => $line)<input type="hidden" name="qty[{{ $id }}]" value="{{ $line['quantity'] }}">@endforeach
+      <label class="inline"><input type="checkbox" name="confirm" value="1" required> I confirm these drinks are kept aside for him.</label>
+      <button class="btn primary">Confirm</button>
+    </form>
+  @elseif($plan)
     <form class="card" method="POST" action="{{ route('sales.returns.store') }}" id="confirm-form">
       @csrf
       <h2>{{ $plan['swap'] ? 'Damaged swap' : ($plan['status'] === 'cancelled' ? 'Cancel the order' : 'Return') }}</h2>
@@ -114,6 +142,11 @@
   @endif
 
   <script>
+    (function () {
+      var action = document.getElementById('action'), reason = document.getElementById('reason');
+      function sync() { reason.required = action.value !== 'hold'; reason.closest('div').style.opacity = action.value === 'hold' ? '.5' : ''; }
+      action.addEventListener('change', sync); sync();
+    })();
     document.getElementById('all-items').addEventListener('click', function () {
       document.querySelectorAll('#return-form [data-left]').forEach(function (i) { if (!i.disabled) i.value = i.dataset.left; });
     });

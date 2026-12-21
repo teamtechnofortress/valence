@@ -4,7 +4,10 @@
 @php $value = fn ($key) => $filters[$key] ?? ''; @endphp
 <div class="page-head">
   <h1>Returns &amp; Cancellations</h1>
-  @can('returns.create')<a class="btn primary" href="{{ route('sales.returns.create') }}">New Return / Cancellation</a>@endcan
+  <div class="actions">
+    <a class="btn" href="{{ route('sales.returns.held') }}">Held loads (unstocked)</a>
+    @can('returns.create')<a class="btn primary" href="{{ route('sales.returns.create') }}">New Return / Cancellation</a>@endcan
+  </div>
 </div>
 
 <form class="card filters" method="GET" action="{{ route('sales.returns') }}">

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\HeldLoadController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\ModuleController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -57,6 +58,11 @@ Route::name('api.')->group(function () {
         // Lists from the website menu, read-only
         Route::get('/saved', [ModuleController::class, 'saved'])->middleware('permission:sales.create,sales.complete')->name('modules.saved');
         Route::get('/returns', [ModuleController::class, 'returns'])->middleware('permission:returns.view')->name('modules.returns');
+        Route::get('/returns/held', [HeldLoadController::class, 'list'])->middleware('permission:returns.view')->name('held.index');
+        Route::post('/returns/held/{heldLoad}', [HeldLoadController::class, 'release'])->middleware('permission:returns.create')->whereNumber('heldLoad')->name('held.release');
+        Route::get('/returns/sales', [HeldLoadController::class, 'sales'])->middleware('permission:returns.create')->name('held.sales');
+        Route::get('/returns/sales/{sale}', [HeldLoadController::class, 'items'])->middleware('permission:returns.create')->whereNumber('sale')->name('held.items');
+        Route::post('/returns/hold', [HeldLoadController::class, 'hold'])->middleware('permission:returns.create')->name('held.hold');
         Route::get('/credits', [ModuleController::class, 'credits'])->middleware('permission:credits.view')->name('modules.credits');
         Route::get('/registers', [ModuleController::class, 'registers'])->middleware('permission:registers.view')->name('modules.registers');
         Route::get('/categories', [ModuleController::class, 'categories'])->middleware('permission:categories.view')->name('modules.categories');

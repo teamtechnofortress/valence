@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HeldLoad;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Services\Checkout;
@@ -76,7 +77,9 @@ class ReturnController extends Controller
         $plan = $problem = null;
         if ($request->boolean('preview')) {
             try {
-                $plan = $service->plan($user, $sale, $request->query());
+                $plan = $request->query('action') === 'hold'
+                    ? $service->planHold($user, $sale, $request->query())
+                    : $service->plan($user, $sale, $request->query());
             } catch (ValidationException $e) {
                 $problem = collect($e->errors())->flatten()->first();
             }
@@ -85,6 +88,7 @@ class ReturnController extends Controller
         $input = [
             'qty' => (array) $request->query('qty', []),
             'reason' => (string) $request->query('reason', ''),
+            'action' => $request->query('action') === 'hold' ? 'hold' : 'stock',
             'method' => (string) $request->query('method', ''),
             'note' => Str::limit((string) $request->query('note', ''), 500, ''),
         ];
@@ -106,16 +110,46 @@ class ReturnController extends Controller
             'sale' => ['required', 'integer'],
             'token' => ['required', 'string', 'max:64'],
             'qty' => ['required', 'array', 'max:200'],
-            'reason' => ['required', 'string', 'max:30'],
+            'action' => ['nullable', 'in:stock,hold'],
+            'reason' => ['required_unless:action,hold', 'nullable', 'string', 'max:30'],
             'method' => ['nullable', 'string', 'max:60'],
             'note' => ['nullable', 'string', 'max:500'],
             'confirm' => ['accepted'],
         ], ['confirm.accepted' => 'Tick the box to confirm.']);
 
         $sale = Sale::findOrFail($v['sale']);
+        if (($v['action'] ?? 'stock') === 'hold') {
+            $service->hold($request->user(), $sale, $v);
+
+            return redirect()->route('sales.returns.held')->with('success', 'Kept aside for the salesman. Stock and debt are unchanged.');
+        }
         $return = $service->record($request->user(), $sale, $v);
 
         return redirect()->route('sales.returns.show', $return)->with('success', "{$return->number} recorded.");
+    }
+
+    /** Unsold drinks kept aside for salesmen, with the choice to put them back in stock or mark them sold. */
+    public function held()
+    {
+        $loads = HeldLoad::with(['sale', 'customer'])->whereRaw('quantity - stocked_quantity - sold_quantity > 0')
+            ->orderBy('held_at')->orderBy('id')->get();
+
+        return view('returns.held', ['groups' => $loads->groupBy(fn (HeldLoad $l) => $l->customer?->name ?? 'Walk-in Customer')->sortKeys()]);
+    }
+
+    public function release(Request $request, HeldLoad $heldLoad, Returns $service)
+    {
+        $v = $request->validate([
+            'action' => ['required', 'in:stock,sold'],
+            'qty' => ['nullable', 'string', 'max:12'],
+            'token' => ['required', 'string', 'max:64'],
+        ]);
+
+        $service->release($request->user(), $heldLoad, $v['action'], $v['qty'] ?? null, $v['token']);
+
+        return redirect()->route('sales.returns.held')->with('success', $v['action'] === 'stock'
+            ? "{$heldLoad->name} is back in stock and the debt or wallet is corrected."
+            : "{$heldLoad->name} marked as sold. The debt stays until he pays it.");
     }
 
     public function show(SaleReturn $saleReturn)

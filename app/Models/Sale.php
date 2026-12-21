@@ -58,6 +58,11 @@ class Sale extends Model
         return $this->hasMany(SaleReturn::class);
     }
 
+    public function heldLoads(): HasMany
+    {
+        return $this->hasMany(HeldLoad::class);
+    }
+
     /** Money actually received for this sale: at the till, plus anything paid off the credit since. */
     public function moneyReceived(): int
     {
