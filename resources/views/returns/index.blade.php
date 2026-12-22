@@ -5,7 +5,7 @@
 <div class="page-head">
   <h1>Returns &amp; Cancellations</h1>
   <div class="actions">
-    <a class="btn" href="{{ route('sales.returns.held') }}">Held loads (unstocked)</a>
+    <a class="btn" href="{{ route('sales.returns.held') }}">Held Loads (Unstocked)</a>
     @can('returns.create')<a class="btn primary" href="{{ route('sales.returns.create') }}">New Return / Cancellation</a>@endcan
   </div>
 </div>

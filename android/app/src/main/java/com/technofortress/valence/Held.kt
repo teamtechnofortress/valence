@@ -39,7 +39,7 @@ fun ReturnsScreen(api: Api, session: Session) {
         return
     }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(top = 8.dp)) { Chips(listOf("list" to "Returns", "held" to "Held loads"), mode) { mode = it } }
+        Column(Modifier.padding(top = 8.dp)) { Chips(listOf("list" to "Returns", "held" to "Held Loads (Unstocked)"), mode) { mode = it } }
         if (session.can("returns.create")) {
             OutlinedButton(onClick = { mode = "hold" }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { Text("Hold unsold drinks for a salesman") }
         }
@@ -181,7 +181,7 @@ private fun HoldUnsold(api: Api, back: () -> Unit, done: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("${chosen.text("customer")} · ${chosen.text("number")}", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Brand.ink)
         Text(
-            "How many came back unsold? Stock does not change and his debt stays the same. You can put them back in stock later from Held loads.",
+            "How many came back unsold? Stock does not change and his debt stays the same. You can put them back in stock later from Held Loads.",
             fontSize = 12.sp, color = Brand.muted,
         )
         items.forEach { item ->

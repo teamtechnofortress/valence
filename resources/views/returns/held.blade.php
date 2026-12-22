@@ -1,9 +1,9 @@
 @extends('layouts.app')
-@section('title', 'Held loads')
+@section('title', 'Held Loads (Unstocked)')
 @section('content')
 @php $qty = fn ($q) => rtrim(rtrim(number_format((float) $q, 3, '.', ''), '0'), '.'); @endphp
 <div class="page-head">
-  <h1>Held loads (unstocked)</h1>
+  <h1>Held Loads (Unstocked)</h1>
   <a class="btn" href="{{ route('sales.returns') }}">Back to Returns</a>
 </div>
 <p class="muted">Unsold drinks kept aside for a salesman. They are not in stock, and their value is still on what he owes. Put them back in stock, or mark them sold when he sells them.</p>
