@@ -84,6 +84,13 @@ class PurchaseController extends Controller
 
     public function store(Request $request)
     {
+        $purchase = $this->recordFrom($request);
+
+        return redirect()->route('purchases.show', $purchase)->with('success', "{$purchase->number} recorded. The stock has been added.");
+    }
+
+    protected function recordFrom(Request $request): Purchase
+    {
         $v = $request->validate([
             'token' => ['required', 'string', 'max:40'],
             'supplier_id' => ['required', 'integer'],
@@ -122,7 +129,7 @@ class PurchaseController extends Controller
             PurchaseFileController::attach($request, $purchase, $request->file('invoice_files', []));
         }
 
-        return redirect()->route('purchases.show', $purchase)->with('success', "{$purchase->number} recorded. The stock has been added.");
+        return $purchase;
     }
 
     public function show(Request $request, Purchase $purchase)

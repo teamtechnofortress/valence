@@ -68,6 +68,8 @@ class Api(context: Context) {
         }
     }
 
+    suspend fun put(path: String, body: JSONObject) = JSONObject(request("PUT", path, body).decodeToString())
+
     suspend fun delete(path: String) = JSONObject(request("DELETE", path, null).decodeToString())
 
     private suspend fun request(method: String, path: String, body: JSONObject?): ByteArray = withContext(Dispatchers.IO) {

@@ -91,6 +91,13 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
+        $this->updateFrom($request, $product);
+
+        return redirect()->route('products.index')->with('success', 'Product updated.');
+    }
+
+    protected function updateFrom(Request $request, Product $product): void
+    {
         $v = $this->validateSingle($request, $product);
         $before = $product->displayStock();
         $prices = $this->prices($product);
@@ -105,8 +112,6 @@ class ProductController extends Controller
         ActivityLogger::log('update', 'Products', "Updated product {$product->name} ({$product->sku})"
             .($after !== $before ? ": stock {$before} → {$after}" : ''));
         $this->logPriceChanges($product, $prices);
-
-        return redirect()->route('products.index')->with('success', 'Product updated.');
     }
 
     public function destroy(Product $product)
@@ -443,7 +448,7 @@ class ProductController extends Controller
     }
 
     /** Typing a new figure over the stock is an adjustment, so only those who approve adjustments may. */
-    private function maySetStock(Request $request): bool
+    protected function maySetStock(Request $request): bool
     {
         return $request->user()->hasPermission('stock_adjustments.approve');
     }

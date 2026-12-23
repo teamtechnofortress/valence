@@ -314,7 +314,7 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                     Tab.Reports -> ReportsScreen(api)
                     Tab.Printer -> PrinterScreen(printer)
                     null -> Note("Your role has no screens in the app. Use the website.")
-                    else -> modules[tab]?.let { ModuleScreen(api, it) }
+                    else -> modules[tab]?.let { ModuleScreen(api, it, tab == Tab.Purchases && session.can("purchases.create")) }
                 }
                 }
             }

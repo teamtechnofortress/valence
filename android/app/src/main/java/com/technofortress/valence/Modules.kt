@@ -1,5 +1,10 @@
 package com.technofortress.valence
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -120,12 +125,20 @@ private fun ListCard(row: JSONObject, onClick: (() -> Unit)? = null) {
 
 /** Any of the website's daily lists, read-only: search, filter chips, summary tiles and the rows. */
 @Composable
-fun ModuleScreen(api: Api, module: Module) {
+fun ModuleScreen(api: Api, module: Module, canAdd: Boolean = false) {
     var search by remember { mutableStateOf("") }
     var chip by remember { mutableStateOf("") }
     var chips by remember { mutableStateOf<JSONObject?>(null) }
     var cards by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var buying by remember { mutableStateOf(false) }
+    var refresh by remember { mutableStateOf(0) }
 
+    if (buying) {
+        NewPurchase(api, { buying = false }) { buying = false; refresh++ }
+        return
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         module.searchHint?.let { SearchBox(it, search) { text -> search = text } }
         chips?.let { setup ->
@@ -138,7 +151,7 @@ fun ModuleScreen(api: Api, module: Module) {
         }
         val param = chips?.text("param") ?: "status"
         PagedList(
-            api, module.path, mapOf("q" to search, param to chip),
+            api, module.path, mapOf("q" to search, param to chip), refresh,
             onPage = { json ->
                 chips = json.optJSONObject("chips")
                 cards = json.list("cards")
@@ -152,6 +165,14 @@ fun ModuleScreen(api: Api, module: Module) {
                 }
             },
         ) { row -> ListCard(row) }
+    }
+    if (canAdd && module.path == "/purchases") {
+        ExtendedFloatingActionButton(
+            onClick = { buying = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = Brand.red, contentColor = Color.White,
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) }, text = { Text("New purchase") },
+        )
+    }
     }
 }
 

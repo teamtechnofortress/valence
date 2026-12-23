@@ -300,6 +300,7 @@ fun ProductsScreen(api: Api, session: Session) {
     var lowOnly by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<Int?>(null) }
     var refresh by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(JSONObject()) }
     val categories = options.list("categories")
@@ -319,7 +320,7 @@ fun ProductsScreen(api: Api, session: Session) {
                 api, "/products", mapOf("q" to search, "status" to if (lowOnly) "low" else "", "category" to category), refresh,
                 onPage = { options = it }, columns = 2,
             ) { product ->
-                Panel {
+                Panel(onClick = { viewing = product.getInt("id") }) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Box {
                             ProductPicture(product.text("image").ifBlank { null }, Modifier.fillMaxWidth().height(110.dp))
@@ -343,6 +344,7 @@ fun ProductsScreen(api: Api, session: Session) {
         }
     }
     if (adding) AddProduct(api, options, { adding = false }) { adding = false; refresh++ }
+    viewing?.let { id -> ProductDetail(api, session, options, id, { viewing = null }) { viewing = null; refresh++ } }
 }
 
 @Composable
