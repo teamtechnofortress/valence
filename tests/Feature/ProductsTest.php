@@ -325,4 +325,18 @@ class ProductsTest extends TestCase
             ->assertSessionHasErrors('image');
         unlink($path);
     }
+
+    public function test_the_selling_price_follows_a_new_cost_unless_it_is_set_by_hand(): void
+    {
+        $owner = $this->registerBusiness();
+        $this->signedIn($owner)->post('/products', $this->base(['selling_price' => '']));
+        $product = Product::firstOrFail();
+        $this->assertSame(120000, $product->selling_price, 'an empty price is set to the cost');
+
+        $this->signedIn($owner)->put("/products/{$product->id}", $this->base(['cost' => '1,300', 'selling_price' => '1,200']))->assertRedirect('/products');
+        $this->assertSame([130000, 130000], [$product->fresh()->cost, $product->fresh()->selling_price], 'the new cost carries the price with it');
+
+        $this->signedIn($owner)->put("/products/{$product->id}", $this->base(['cost' => '1,400', 'selling_price' => '1,600']))->assertRedirect('/products');
+        $this->assertSame(160000, $product->fresh()->selling_price, 'a price changed by hand is kept');
+    }
 }

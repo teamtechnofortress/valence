@@ -398,7 +398,7 @@ class ProductController extends Controller
         // Cost / price / stock live on the variants for a variant product.
         if (! ($editing?->has_variants)) {
             $attrs['cost'] = Money::parse($request->input('cost'));
-            $attrs['selling_price'] = Money::parse($request->input('selling_price'));
+            $attrs['selling_price'] = $this->priceFollowingCost($attrs['cost'], $request->input('selling_price'), $editing?->cost, $editing?->selling_price);
             if (! $editing || $this->maySetStock($request)) {
                 $attrs['stock'] = Quantity::normalize($request->input('stock')) ?? 0;
             }
@@ -460,13 +460,28 @@ class ProductController extends Controller
             if (! $variant) {
                 continue;
             }
+            $cost = Money::parse($data['cost'] ?? null);
             $variant->update([
-                'cost' => Money::parse($data['cost'] ?? null),
-                'selling_price' => Money::parse($data['selling_price'] ?? null),
+                'cost' => $cost,
+                'selling_price' => $this->priceFollowingCost($cost, $data['selling_price'] ?? null, $variant->cost, $variant->selling_price),
                 'barcode' => trim((string) ($data['barcode'] ?? '')) ?: null,
             ] + ($this->maySetStock($request) ? ['stock' => Quantity::normalize($data['stock'] ?? null) ?? 0] : []));
         }
         $this->rollupVariants($product);
+    }
+
+    /**
+     * The selling price follows the cost price: a new cost carries the price with it, unless the price
+     * was changed by hand in the same save. A price left empty is set to the cost.
+     */
+    private function priceFollowingCost(int $cost, mixed $typedPrice, ?int $oldCost, ?int $oldPrice): int
+    {
+        $price = Money::parse($typedPrice);
+        if ($price === 0 || ($oldCost !== null && $cost !== $oldCost && $price === $oldPrice)) {
+            return $cost;
+        }
+
+        return $price;
     }
 
     /** Denormalise variant totals onto the product so the list query stays simple. */

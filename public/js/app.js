@@ -57,3 +57,11 @@
   })});
   amount.addEventListener('input',show);show();
 })();
+
+/* Product form: typing a cost fills the selling price with it (the price can still be changed by hand). */
+document.addEventListener('input',function(e){
+  var cost=e.target,name=cost&&cost.name;
+  if(!name||!/cost\]?$/.test(name)||!cost.closest('#product-form,form[action*="products"]'))return;
+  var field=cost.form.querySelector('[name="'+name.replace(/cost(\]?)$/,'selling_price$1')+'"]');
+  if(field)field.value=cost.value;
+});
