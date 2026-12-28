@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\PurchaseController as WebPurchaseController;
+use App\Http\Controllers\PurchaseFileController;
+use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\AuthorizationCodes;
 use App\Services\Checkout;
@@ -31,15 +33,29 @@ class PurchaseController extends WebPurchaseController
             'track_batches' => (bool) $settings->get($business, 'track_batches'),
             'track_expiry' => (bool) $settings->get($business, 'track_expiry'),
             'needs_code' => $codes->required($request->user(), 'purchase'),
+            'require_expiry' => $purchases->requiresExpiry($business),
+            'vat' => (string) config('wholesale.purchase_vat'),
             'token' => (string) Str::uuid(),
         ]);
     }
 
     public function add(Request $request): JsonResponse
     {
+        // The website's form always sends VAT; a phone that sends none is charged the same.
+        $request->mergeIfMissing(['tax_rate' => (string) config('wholesale.purchase_vat')]);
         $purchase = $this->recordFrom($request);
 
         return response()->json(['id' => $purchase->id, 'number' => $purchase->number], 201);
+    }
+
+    /** The supplier's own invoice, photographed or chosen on the phone. */
+    public function file(Request $request, Purchase $purchase): JsonResponse
+    {
+        $request->validate(['invoice_files' => ['required', 'array']] + PurchaseFileController::rules(),
+            ['invoice_files.required' => 'Choose a photo or PDF first.'] + PurchaseFileController::messages());
+        PurchaseFileController::attach($request, $purchase, $request->file('invoice_files'));
+
+        return response()->json(['id' => $purchase->id], 201);
     }
 
     public function code(Request $request, AuthorizationCodes $codes): JsonResponse

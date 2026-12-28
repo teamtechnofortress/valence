@@ -7,6 +7,8 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Opening, editing and buying products from the phone. */
@@ -65,6 +67,28 @@ class PhoneProductPurchaseApiTest extends TestCase
 
         $this->assertSame(34.0, (float) $product->refresh()->stock);
         $this->assertSame(1, Purchase::withoutGlobalScopes()->count());
+    }
+
+    public function test_a_phone_purchase_carries_vat_excise_promo_short_delivery_and_the_invoice_file(): void
+    {
+        Storage::fake('local');
+        $product = $this->product();
+        $supplier = Supplier::create(['business_id' => $this->owner->business_id, 'name' => 'Nigerian Bottling']);
+        $options = $this->getJson('/api/v1/purchases/options')->assertOk();
+
+        $id = $this->postJson('/api/v1/purchases', [
+            'token' => $options->json('token'), 'supplier_id' => $supplier->id, 'purchase_date' => $options->json('today'), 'payment' => 'none',
+            'items' => [['what' => "{$product->id}::", 'qty' => '10', 'received' => '8', 'cost' => '100', 'promo' => '10', 'excise' => '5']],
+        ])->assertCreated()->json('id');
+
+        // (100 - 10) x 10 = 900 goods, 50 excise, 7.5% VAT on 950.
+        $purchase = Purchase::withoutGlobalScopes()->findOrFail($id);
+        $this->assertSame(102125, (int) $purchase->total);
+        $this->assertSame(32.0, (float) $product->refresh()->stock);
+
+        $this->post("/api/v1/purchases/{$id}/files", ['invoice_files' => [UploadedFile::fake()->create('invoice.pdf', 20, 'application/pdf')]])
+            ->assertCreated();
+        $this->assertCount(1, $purchase->refresh()->files);
     }
 
     public function test_staff_cannot_edit_products_or_record_purchases(): void

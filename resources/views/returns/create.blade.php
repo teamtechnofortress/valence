@@ -85,7 +85,7 @@
     </div>
     <label for="note">Note</label>
     <input type="text" id="note" name="note" maxlength="500" value="{{ $input['note'] }}">
-    <div class="actions"><button class="btn primary">Check what happens</button></div>
+    <div class="actions"><button class="btn primary">Process Return</button></div>
   </form>
 
   @if($problem)<div class="banner error" role="alert">{{ $problem }}</div>@endif

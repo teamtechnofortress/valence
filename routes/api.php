@@ -60,6 +60,7 @@ Route::name('api.')->group(function () {
         Route::put('/products/{product}', [ProductController::class, 'change'])->middleware('permission:products.edit')->whereNumber('product')->name('products.update');
         Route::get('/purchases/options', [PurchaseController::class, 'options'])->middleware('permission:purchases.create')->name('purchases.options');
         Route::post('/purchases', [PurchaseController::class, 'add'])->middleware('permission:purchases.create')->name('purchases.store');
+        Route::post('/purchases/{purchase}/files', [PurchaseController::class, 'file'])->middleware('permission:purchases.create,purchases.edit')->whereNumber('purchase')->name('purchases.files.store');
         Route::post('/purchases/authorization-code', [PurchaseController::class, 'code'])->middleware(['permission:purchases.create', 'throttle:5,1'])->name('purchases.code');
         // Lists from the website menu, read-only
         Route::get('/saved', [ModuleController::class, 'saved'])->middleware('permission:sales.create,sales.complete')->name('modules.saved');
