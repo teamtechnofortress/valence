@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The clean slate before official launch: sales history, saved sales, debts, empty crates, invoices,
- * returns, stock adjustments, purchases, expenses, damaged stock, price history and the activity log go.
+ * cash register, returns, stock adjustments, purchases, expenses, damaged stock, price history and the activity log go.
  * Products, prices, salesmen, customers, suppliers, staff logins and business details stay.
  * This cannot be undone: back up the database first.
  */
@@ -21,7 +21,8 @@ class ClearForLaunchCommand extends Command
 
     /** Emptied, children before parents. Each group is one thing the client asked to clear. */
     public const CLEAR = [
-        'Sales history' => ['register_entries', 'payments', 'refunds', 'deliveries', 'delivery_notes', 'sale_items', 'sales'],
+        'Sales history' => ['payments', 'refunds', 'deliveries', 'delivery_notes', 'sale_items', 'sales'],
+        'Cash register' => ['register_entries', 'registers'],
         'Saved sales' => ['saved_sales'],
         'Credit sales / debts' => ['credit_payments', 'credits'],
         'Empty crates' => ['crate_ledger'],
@@ -45,9 +46,7 @@ class ClearForLaunchCommand extends Command
             return self::FAILURE;
         }
         $business = $found->first();
-        // Cash register lines go only when they belong to a sale or an expense.
-        $rows = fn (string $table) => DB::table($table)->where('business_id', $business->id)
-            ->when($table === 'register_entries', fn ($q) => $q->where(fn ($w) => $w->whereNotNull('sale_id')->orWhereNotNull('expense_id')));
+        $rows = fn (string $table) => DB::table($table)->where('business_id', $business->id);
         $tables = collect(self::CLEAR)->flatten();
 
         $this->warn("This deletes for good, from {$business->name}:");
