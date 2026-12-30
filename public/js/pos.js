@@ -284,7 +284,7 @@
   // ---- save, load, preview, delete ----
   function reset() {
     cart = []; savedId = null;
-    ['discount', 'note', 'paid', 'code', 'customer-search'].forEach(function (id) { $(id).value = ''; });
+    ['discount', 'note', 'accountant-note', 'paid', 'code', 'customer-search'].forEach(function (id) { $(id).value = ''; });
     $('owing').checked = false; $('method').selectedIndex = 0;
     $('split-rows').innerHTML = '';
     showError(''); renderCustomers(''); renderCart(); syncPayment();
@@ -410,7 +410,8 @@
       due_date: isCredit() ? $('due').value || null : null,
       sale_date: $('backdate').checked ? $('sale-date').value || null : null,
       auth_code: $('code').value,
-      note: $('note').value
+      note: $('note').value,
+      accountant_note: $('accountant-note').value
     };
     busy = true; showError(''); renderTotals();
     post(T.urls.complete, body).then(function (sale) {
@@ -429,6 +430,7 @@
   // Someone who does not take payment only builds the cart and saves it.
   $('pay').hidden = $('complete').hidden = !T.canComplete;
   $('save-note').hidden = T.canComplete;
+  $('accountant-note').hidden = !T.canComplete;
   showCount(T.savedCount);
   $('sale-date').max = T.today; $('sale-date').value = T.today;
 
@@ -497,9 +499,9 @@
 
   // Paying for a saved sale: the cart is there to be read, not changed.
   if (T.locked) {
-    ['customer-search', 'customer-new', 'save', 'load', 'docket', 'empty', 'discount-help'].forEach(function (id) { $(id).hidden = true; });
-    $('customer').disabled = $('discount-type').disabled = true;
-    $('discount').readOnly = $('note').readOnly = true;
+    ['customer-search', 'customer-new', 'save', 'load', 'docket', 'empty'].forEach(function (id) { $(id).hidden = true; });
+    $('customer').disabled = true;
+    $('note').readOnly = true;
   }
   if (T.load) loadSaved(T.load);
 })();

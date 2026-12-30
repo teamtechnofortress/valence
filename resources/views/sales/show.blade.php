@@ -49,6 +49,7 @@
     <div><div class="stat-label">{{ $sale->source === 'import' ? 'Imported by' : 'Sold by' }}</div>{{ $sale->user->name }}{{ $sale->store ? ' · '.$sale->store->name : '' }}</div>
   </div>
   @if($sale->note)<p class="muted">{{ $sale->note }}</p>@endif
+  @if($sale->accountant_note)<p class="muted"><b>Accountant's note:</b> {{ $sale->accountant_note }}</p>@endif
 </div>
 
 <div class="card" style="overflow-x:auto">

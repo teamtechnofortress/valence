@@ -168,6 +168,7 @@ class Checkout
                     'change_given' => $pay['change'],
                     'payment_status' => $pay['owed'] === 0 ? 'paid' : ($pay['owed'] < $total ? 'partial' : 'unpaid'),
                     'note' => $input['note'] ?? null,
+                    'accountant_note' => ($input['accountant_note'] ?? null) ?: null,
                 ]);
                 $sale->update(['number' => 'SALE-'.str_pad((string) $sale->id, 6, '0', STR_PAD_LEFT)]);
 

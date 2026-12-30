@@ -58,6 +58,7 @@
     </div>
     <div class="help" id="discount-help"></div>
     <input type="text" id="note" placeholder="Sale note (optional)" maxlength="1000">
+    <input type="text" id="accountant-note" placeholder="Accountant's note (optional) — managers and the owner can read it" maxlength="1000" hidden>
 
     <dl class="totals">
       <dt><b>Total items</b></dt><dd><b id="t-items"></b></dd>

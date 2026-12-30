@@ -79,7 +79,7 @@ class SavedSalesTest extends TestCase
         // Whatever the screen sends, what is sold is what the store keeper saved.
         $token = (string) Str::uuid();
         $tampered = ['token' => $token, 'saved_id' => $id, 'items' => [['type' => 'product', 'id' => $product->id, 'qty' => '5']],
-            'discount_type' => 'amount', 'discount_value' => '100', 'method' => 'Cash', 'expected_total' => 1700000];
+            'method' => 'Cash', 'expected_total' => 1700000];
         $this->postJson('/sales', $tampered)->assertCreated();
         $this->assertSame(1700000, Sale::first()->total);
         $this->assertSame('8.000', (string) $product->fresh()->stock);
@@ -132,5 +132,33 @@ class SavedSalesTest extends TestCase
 
         app(Settings::class)->set($owner->business, 'dockets_enabled', false);
         $this->get($saved->json('docket'))->assertNotFound();
+    }
+
+    public function test_the_accountant_adds_a_note_and_gives_a_discount_within_her_limit(): void
+    {
+        config(['wholesale.defaults.tax_active' => false]);
+        $owner = $this->registerBusiness();
+        $keeper = $this->addMember($owner, 'Store Keeper');
+        $accountant = $this->addMember($owner, 'Accountant');
+        $this->signedIn($owner);
+        $product = Product::create(['business_id' => $owner->business_id, 'store_id' => $owner->store()?->id, 'name' => 'Malt', 'sku' => 'MALT', 'unit' => 'Cases',
+            'selling_price' => 850000, 'cost' => 720000, 'stock' => 10, 'status' => 'active']);
+        $items = [['type' => 'product', 'id' => $product->id, 'qty' => '2']];
+        $id = $this->signedIn($keeper)->postJson('/pos/saved', ['items' => $items, 'note' => 'Deliver before noon'])->json('id');
+        $body = fn (array $over = []) => array_merge(['token' => (string) Str::uuid(), 'saved_id' => $id, 'items' => $items, 'method' => 'Cash',
+            'discount_type' => 'percent', 'discount_value' => '5', 'accountant_note' => 'Paid by his wife, 5% agreed with the boss'], $over);
+
+        // No limit set for the accountant yet: the discount is refused and nothing is sold.
+        $this->signedIn($accountant)->postJson('/sales', $body(['expected_total' => 1615000]))->assertStatus(422)->assertJsonValidationErrors('discount_value');
+        $this->assertSame(0, Sale::count());
+
+        $this->signedIn($owner)->put('/settings/discount_limits', ['limits' => [$this->role($owner, 'Owner')->id => 100, $this->role($owner, 'Accountant')->id => 5]])->assertSessionHas('success');
+        $this->signedIn($accountant)->postJson('/sales', $body(['expected_total' => 1615000]))->assertCreated();
+
+        $sale = Sale::firstOrFail();
+        $this->assertSame([1700000, 85000, 1615000], [$sale->subtotal, $sale->discount, $sale->total]);
+        $this->assertSame('Deliver before noon', $sale->note, 'the store keeper\'s note is kept');
+        $this->assertSame('Paid by his wife, 5% agreed with the boss', $sale->accountant_note);
+        $this->signedIn($owner)->get("/sales/{$sale->id}")->assertOk()->assertSee("Accountant's note:", false)->assertSee('Paid by his wife');
     }
 }

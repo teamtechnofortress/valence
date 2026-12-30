@@ -146,6 +146,7 @@ class PosController extends Controller
             'sale_date' => ['nullable', 'date_format:Y-m-d'],
             'auth_code' => ['nullable', 'string', 'max:10'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'accountant_note' => ['nullable', 'string', 'max:1000'],
             'saved_id' => ['nullable', 'integer'],
         ], ['items.required' => 'The cart is empty.']);
 
@@ -167,7 +168,10 @@ class PosController extends Controller
         ], 201);
     }
 
-    /** Someone who may not create sales gets exactly what was saved, whatever the screen sends. */
+    /**
+     * Someone who may not create sales gets exactly the items, buyer and note that were saved, whatever the
+     * screen sends. The discount is theirs to give within their limit, which Checkout checks.
+     */
     private function keepToTheSavedSale(Request $request): void
     {
         $user = $request->user();
@@ -185,10 +189,11 @@ class PosController extends Controller
         $request->merge([
             'items' => $saved->cart['items'],
             'customer_id' => $saved->customer_id,
+            'note' => $saved->cart['note'] ?? null,
+        ] + ($request->has('discount_value') ? [] : [
             'discount_type' => $saved->cart['discount_type'] ?? 'percent',
             'discount_value' => $saved->cart['discount_value'] ?? null,
-            'note' => $saved->cart['note'] ?? null,
-        ]);
+        ]));
     }
 
     public function storeCustomer(Request $request)
