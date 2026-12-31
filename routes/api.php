@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\EscalationController;
 use App\Http\Controllers\Api\V1\HeldLoadController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\ModuleController;
@@ -81,6 +82,17 @@ Route::name('api.')->group(function () {
         Route::get('/purchases', [ModuleController::class, 'purchases'])->middleware('permission:purchases.view')->name('modules.purchases');
         Route::get('/suppliers', [ModuleController::class, 'suppliers'])->middleware('permission:suppliers.view')->name('modules.suppliers');
         Route::get('/expenses', [ModuleController::class, 'expenses'])->middleware('permission:expenses.view')->name('modules.expenses');
+        Route::post('/expenses/{expense}/approve', [ModuleController::class, 'approveExpense'])->middleware('permission:expenses.view')->whereNumber('expense')->name('expenses.approve');
+        Route::post('/expenses/{expense}/reject', [ModuleController::class, 'rejectExpense'])->middleware('permission:expenses.view')->whereNumber('expense')->name('expenses.reject');
+        // Reports & Escalations
+        Route::get('/escalations', [EscalationController::class, 'list'])->middleware('permission:escalations.create')->name('escalations.index');
+        Route::get('/escalations/options', [EscalationController::class, 'options'])->middleware('permission:escalations.create')->name('escalations.options');
+        Route::post('/escalations', [EscalationController::class, 'add'])->middleware('permission:escalations.create')->name('escalations.store');
+        Route::get('/escalations/{escalation}', [EscalationController::class, 'detail'])->middleware('permission:escalations.create')->whereNumber('escalation')->name('escalations.show');
+        Route::post('/escalations/{escalation}/files', [EscalationController::class, 'files'])->middleware('permission:escalations.create')->whereNumber('escalation')->name('escalations.files');
+        Route::post('/escalations/{escalation}/comment', [EscalationController::class, 'comment'])->middleware('permission:escalations.create')->whereNumber('escalation')->name('escalations.comment');
+        Route::post('/escalations/{escalation}/status', [EscalationController::class, 'status'])->middleware('permission:escalations.create')->whereNumber('escalation')->name('escalations.status');
+        Route::post('/escalations/{escalation}/assign', [EscalationController::class, 'assign'])->middleware('permission:escalations.create')->whereNumber('escalation')->name('escalations.assign');
         Route::get('/reports', [ModuleController::class, 'reports'])->middleware('permission:reports.view')->name('modules.reports');
         Route::get('/reports/{report}', [ModuleController::class, 'report'])->middleware('permission:reports.view')->whereAlpha('report')->name('modules.report');
         Route::get('/customers', [CustomerController::class, 'list'])->middleware('permission:customers.view')->name('customers.index');

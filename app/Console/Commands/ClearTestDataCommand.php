@@ -23,7 +23,7 @@ class ClearTestDataCommand extends Command
     /** Emptied, children before parents. */
     public const CLEAR = [
         'register_entries', 'crate_ledger', 'credit_payments', 'credits', 'deliveries', 'delivery_notes', 'invoices', 'damaged_stock',
-        'held_loads', 'sale_return_items', 'sale_returns', 'refunds', 'payments', 'sale_items', 'saved_sales', 'sales', 'registers', 'expenses',
+        'escalation_events', 'escalations', 'held_loads', 'sale_return_items', 'sale_returns', 'refunds', 'payments', 'sale_items', 'saved_sales', 'sales', 'registers', 'expenses',
         'batches', 'supply_items', 'supplies', 'purchase_return_items', 'purchase_returns', 'purchase_payments', 'purchase_items', 'purchases',
         'purchase_order_items', 'purchase_orders', 'stock_count_items', 'stock_counts', 'price_changes', 'product_bulk_prices', 'product_variants', 'products',
         'services', 'categories', 'brands', 'crate_types', 'suppliers', 'drivers', 'customers', 'customer_groups', 'activity_logs',

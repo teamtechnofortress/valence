@@ -328,8 +328,8 @@ class TeamAndLogsTest extends TestCase
         $roles = $this->signedIn($this->owner)->get('/roles')->assertOk()->assertSee('New Role')->viewData('roles')->keyBy('name');
 
         $this->assertSame(1, $roles['Accountant']->users_count);
-        $this->assertSame(12, $roles['Accountant']->permissionCount());
+        $this->assertSame(13, $roles['Accountant']->permissionCount());
         $this->assertSame(0, $roles['Staff']->users_count);
-        $this->assertSame(8, $roles['Staff']->permissionCount());
+        $this->assertSame(9, $roles['Staff']->permissionCount());
     }
 }

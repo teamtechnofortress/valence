@@ -107,6 +107,10 @@ return [
             'view' => 'View Roles', 'create' => 'Create Roles',
             'edit' => 'Edit Roles', 'delete' => 'Delete Roles',
         ]],
+        'escalations' => ['label' => 'Reports & Escalations', 'permissions' => [
+            'create' => 'Send Reports & Escalations',
+            'manage' => 'Review, Comment on and Assign Reports',
+        ]],
         'logs' => ['label' => 'Activity Logs', 'permissions' => [
             'view' => 'View Activity Logs',
             'export' => 'Export Activity Logs',
@@ -144,6 +148,7 @@ return [
         'Accountant' => [
             'description' => 'Takes payment: completes saved sales, views own sales. Cannot create a new sale.',
             'permissions' => [
+                'escalations.create',
                 'dashboard.view', 'sales.complete', 'sales.view',
                 'products.view', 'categories.view', 'brands.view', 'services.view',
                 'customers.view', 'customers.create',
@@ -153,6 +158,7 @@ return [
         'Store Keeper' => [
             'description' => 'Products, stock count, returns, purchase-order receiving. Saves sales for the Accountant.',
             'permissions' => [
+                'escalations.create',
                 'dashboard.view', 'sales.create',
                 'products.view', 'products.create', 'products.edit',
                 'categories.view', 'categories.create', 'categories.edit',
@@ -168,6 +174,7 @@ return [
         'Staff' => [
             'description' => 'Minimal, view-oriented access.',
             'permissions' => [
+                'escalations.create',
                 'dashboard.view', 'products.view', 'categories.view', 'brands.view',
                 'services.view', 'customers.view', 'sales.view', 'invoices.view',
             ],

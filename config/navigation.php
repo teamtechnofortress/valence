@@ -11,6 +11,7 @@
 return [
     ['section' => null, 'items' => [
         ['label' => 'Dashboard', 'route' => 'dashboard', 'uri' => '/dashboard', 'permission' => 'dashboard.view', 'icon' => '▦', 'phase' => null],
+        ['label' => 'Reports & Escalations', 'route' => 'escalations.index', 'uri' => '/escalations', 'permission' => 'escalations.create', 'icon' => '⚑', 'phase' => null],
     ]],
     ['section' => 'SALES', 'items' => [
         ['label' => 'New Sale', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],

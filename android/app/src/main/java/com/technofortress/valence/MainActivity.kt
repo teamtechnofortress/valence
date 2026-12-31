@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ListAlt
@@ -133,6 +134,7 @@ class Session(json: JSONObject) {
 
 enum class Tab(val title: String, val icon: ImageVector, val section: String, vararg val needs: String) {
     Dashboard("Dashboard", Icons.Filled.Dashboard, "", "dashboard.view"),
+    Escalations("Reports & Escalations", Icons.Filled.Flag, "", "escalations.create"),
     Sell("New Sale", Icons.Filled.AddShoppingCart, "SALES", "sales.create", "sales.complete"),
     Saved("Saved Sales", Icons.Filled.Pause, "SALES", "sales.create", "sales.complete"),
     Sales("Sales History", Icons.Filled.ReceiptLong, "SALES", "sales.view"),
@@ -309,6 +311,8 @@ private fun Shell(api: Api, printer: Printer, session: Session, signOut: () -> U
                     Tab.Products -> ProductsScreen(api, session)
                     Tab.Invoices -> InvoicesScreen(api, session)
                     Tab.Returns -> ReturnsScreen(api, session)
+                    Tab.Escalations -> EscalationsScreen(api)
+                    Tab.Expenses -> ExpensesScreen(api, session)
                     Tab.Sales -> SalesScreen(api, printer)
                     Tab.Customers -> CustomersScreen(api, session)
                     Tab.Reports -> ReportsScreen(api)

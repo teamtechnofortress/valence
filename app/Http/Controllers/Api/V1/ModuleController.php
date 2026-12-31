@@ -17,6 +17,7 @@ use App\Models\StockCount;
 use App\Models\Supplier;
 use App\Services\BatchStock;
 use App\Services\Crates;
+use App\Services\Expenses;
 use App\Services\Reports;
 use App\Services\Settings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as Paginator;
@@ -320,10 +321,24 @@ class ModuleController extends Controller
             Expense::STATUSES[$expense->status],
             ['pending' => 'plan', 'approved' => 'ok', 'rejected' => 'bad'][$expense->status],
             array_values(array_filter([$expense->note, $expense->reference ? 'Receipt '.$expense->reference : null])),
-        ), [
-            ['label' => 'Spent (approved, shown)', 'value' => money((int) (clone $query)->approved()->sum('amount'))],
-            ['label' => 'Spent this month', 'value' => money((int) (clone $query)->approved()->whereDate('expense_date', '>=', $monthStart)->sum('amount'))],
+        ) + ['id' => $expense->id, 'can_decide' => $expense->status === 'pending' && $request->user()->isOwner()], [
+            ['label' => 'Waiting for approval', 'value' => (clone $query)->where('status', 'pending')->count().' · '.money((int) (clone $query)->where('status', 'pending')->sum('amount'))],
+            ['label' => 'Spent this month (approved)', 'value' => money((int) (clone $query)->approved()->whereDate('expense_date', '>=', $monthStart)->sum('amount'))],
         ], array_combine(Expense::CATEGORIES, Expense::CATEGORIES), param: 'category');
+    }
+
+    public function approveExpense(Request $request, Expense $expense, Expenses $expenses): JsonResponse
+    {
+        $expenses->decide($request->user(), $expense, true);
+
+        return response()->json(['message' => 'Approved.']);
+    }
+
+    public function rejectExpense(Request $request, Expense $expense, Expenses $expenses): JsonResponse
+    {
+        $expenses->decide($request->user(), $expense, false);
+
+        return response()->json(['message' => 'Rejected.']);
     }
 
     /** The reports this person may open. */

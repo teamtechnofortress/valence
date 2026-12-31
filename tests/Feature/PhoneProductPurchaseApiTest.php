@@ -69,6 +69,26 @@ class PhoneProductPurchaseApiTest extends TestCase
         $this->assertSame(1, Purchase::withoutGlobalScopes()->count());
     }
 
+    public function test_the_phone_buys_cartons_as_paid_stock_only_and_sets_how_a_product_is_bought(): void
+    {
+        $product = $this->product();
+        $supplier = Supplier::create(['business_id' => $this->owner->business_id, 'name' => 'Nigerian Bottling']);
+        $this->postJson('/api/v1/products', ['name' => 'Can Fanta', 'sku' => 'FANTA-CAN', 'unit' => 'Pack', 'cost' => '1000', 'selling_price' => '1200',
+            'stock' => '0', 'status' => 'active', 'purchase_pack_size' => '4', 'purchase_pack_unit' => 'Carton'])->assertCreated();
+        $can = Product::where('sku', 'FANTA-CAN')->firstOrFail();
+        $this->assertSame(4, $can->purchase_pack_size);
+
+        $options = $this->getJson('/api/v1/purchases/options')->assertOk();
+        $this->assertContains('Can Fanta — Carton of 4 Pack', collect($options->json('items'))->pluck('label')->all());
+        $this->postJson('/api/v1/purchases', [
+            'token' => $options->json('token'), 'supplier_id' => $supplier->id, 'purchase_date' => $options->json('today'), 'payment' => 'paid',
+            'items' => [['what' => "{$can->id}::", 'qty' => '99', 'received' => '99', 'cost' => '40.00']],
+        ])->assertCreated();
+
+        $this->assertSame(396.0, (float) $can->refresh()->stock);
+        $this->assertSame(0, (int) Purchase::withoutGlobalScopes()->firstOrFail()->balance(), 'saved as paid, nothing owed');
+    }
+
     public function test_a_phone_purchase_carries_vat_excise_promo_short_delivery_and_the_invoice_file(): void
     {
         Storage::fake('local');

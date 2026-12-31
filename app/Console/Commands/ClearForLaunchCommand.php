@@ -33,6 +33,7 @@ class ClearForLaunchCommand extends Command
         'Expenses' => ['expenses'],
         'Damaged stock' => ['damaged_stock'],
         'Price Overview history' => ['price_changes'],
+        'Reports & Escalations' => ['escalation_events', 'escalations'],
         'Activity logs' => ['activity_logs'],
     ];
 

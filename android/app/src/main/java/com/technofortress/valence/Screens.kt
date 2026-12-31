@@ -367,6 +367,7 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
     var bulkUnit by remember { mutableStateOf("") }
     var per by remember { mutableStateOf("") }
     var bulkPrice by remember { mutableStateOf("") }
+    var packSize by remember { mutableStateOf("") }
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -385,6 +386,7 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
                     .put("cost", cost).put("selling_price", price).put("stock", stock)
                     .put("min_stock_level", minimum).put("status", "active")
                 category?.let { body.put("category_id", it.getInt("id")) }
+                if (packSize.isNotBlank()) body.put("purchase_pack_size", packSize.trim()).put("purchase_pack_unit", "Carton")
                 if (expiry.isNotBlank()) body.put("expiry_date", expiry)
                 if (bulkUnit.isNotBlank()) {
                     body.put("allow_bulk_sale", true)
@@ -439,6 +441,7 @@ private fun AddProduct(api: Api, options: JSONObject, close: () -> Unit, saved: 
         Field("Quantity in stock", stock, { stock = it }, number = true)
         Field("Low stock level", minimum, { minimum = it }, number = true)
         DateButton("Expiry date", expiry) { expiry = it }
+        Field("Bought in cartons of (leave empty if bought the way it is sold)", packSize, { packSize = it }, number = true)
         if (bulkUnits.isNotEmpty()) {
             Choice("Also sold by", listOf("Not in bulk") + bulkUnits, bulkUnit.ifBlank { "Not in bulk" }) {
                 bulkUnit = if (it == 0) "" else bulkUnits[it - 1]

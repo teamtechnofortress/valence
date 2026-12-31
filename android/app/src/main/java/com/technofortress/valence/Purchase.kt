@@ -57,48 +57,14 @@ private fun times(kobo: Long, milli: Long) = (kobo * milli + 500) / 1000
 
 private fun PurchaseLine.net() = maxOf(0L, hundredths(cost) - hundredths(promo))
 
-/** The same sums the website shows under its lines: the supplier's invoice, and what really arrived. */
+/** Our records: only what really arrived. Money is not entered here; the purchase is saved as paid. */
 @Composable
-private fun PurchaseSums(lines: List<PurchaseLine>, vat: String) {
-    var quantity = 0L
-    var arrived = 0L
-    var goods = 0L
-    var excise = 0L
-    var arrivedValue = 0L
-    lines.forEach {
-        val invoiced = thousandths(it.qty)
-        val got = if (it.received.isBlank()) invoiced else thousandths(it.received)
-        quantity += invoiced
-        arrived += got
-        goods += times(it.net(), invoiced)
-        excise += times(hundredths(it.excise), invoiced)
-        arrivedValue += times(it.net(), got) + times(hundredths(it.excise), got)
-    }
-    val rate = thousandths(vat) / 100000.0
-    val base = goods + excise
-    val tax = Math.round(base * rate)
-    val total = base + tax
-    val ours = arrivedValue + Math.round(arrivedValue * rate)
-
+private fun PurchaseTotal(lines: List<PurchaseLine>) {
+    val arrived = lines.sumOf { if (it.received.isBlank()) thousandths(it.qty) else thousandths(it.received) }
     Panel {
         Column(Modifier.padding(12.dp)) {
             Text("OUR RECORDS", fontWeight = FontWeight.Bold, color = Brand.ink)
-            Figure("Total Qty Rcvd", count(arrived))
-            Figure("Total Value of Qty Rcvd", naira(ours))
-            Figure("Refund expected from Supplier", naira(maxOf(0L, total - ours)), true)
-        }
-    }
-    Panel {
-        Column(Modifier.padding(12.dp)) {
-            Figure("Total quantity (invoice)", count(quantity))
-            Figure("Total Rebate Value Base", naira(goods))
-            Figure("Excise Duty", naira(excise))
-            Figure("VAT Base", naira(base))
-            Figure("VAT Amount ($vat%)", naira(tax))
-            Figure("WHT", "0%")
-            Figure("WHT Base", naira(0))
-            Figure("WHT Amount", naira(0))
-            Figure("Total Value with VAT, Excise & WHT", naira(total), true)
+            Figure("Total Qty Rcvd", count(arrived), true)
         }
     }
 }
@@ -113,12 +79,6 @@ fun NewPurchase(api: Api, close: () -> Unit, saved: () -> Unit) {
     var supplier by remember { mutableStateOf<JSONObject?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
-    var due by remember { mutableStateOf("") }
-    var payment by remember { mutableStateOf("none") }
-    var amount by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf("") }
-    var fromTill by remember { mutableStateOf(true) }
-    var reference by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     val files = remember { mutableStateListOf<android.net.Uri>() }
     var recorded by remember { mutableStateOf<Int?>(null) }
@@ -142,7 +102,6 @@ fun NewPurchase(api: Api, close: () -> Unit, saved: () -> Unit) {
             val json = api.getObject("/purchases/options")
             options = json
             date = json.text("today")
-            method = json.optJSONArray("methods")?.strings()?.firstOrNull().orEmpty()
         } catch (e: ApiError) {
             error = e.message
         }
@@ -177,36 +136,15 @@ fun NewPurchase(api: Api, close: () -> Unit, saved: () -> Unit) {
                         Field("Qty Inv.", line.qty, { line.qty = it }, Modifier.weight(1f), number = true)
                         Field("Qty Rcvd", line.received, { line.received = it }, Modifier.weight(1f), number = true)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Field("Cost each (₦)", line.cost, { line.cost = it }, Modifier.weight(1f), number = true)
-                        Field("Promo off each (₦)", line.promo, { line.promo = it }, Modifier.weight(1f), number = true)
-                    }
-                    Field("Excise Tax Nig. each (₦)", line.excise, { line.excise = it }, number = true)
                     if (setup.optBoolean("track_batches")) Field("Batch number", line.batch, { line.batch = it })
                     if (setup.optBoolean("track_expiry")) DateButton(if (setup.optBoolean("require_expiry")) "Expiry date *" else "Expiry date", line.expiry) { line.expiry = it }
-                    Figure("Line total", naira(times(line.net(), thousandths(line.qty))), true)
                 }
             }
         }
         OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Text("+ Add product") }
 
-        PurchaseSums(lines, setup.text("vat"))
+        PurchaseTotal(lines)
 
-        val kinds = listOf("none" to "Not paid yet", "full" to "Paid in full", "partial" to "Part paid")
-        Choice("Payment", kinds.map { it.second }, kinds.first { it.first == payment }.second) { payment = kinds[it].first }
-        DateButton("Payment due date", due) { due = it }
-        if (payment == "partial") Field("Amount paid (₦)", amount, { amount = it }, number = true)
-        if (payment != "none") {
-            val methods = setup.optJSONArray("methods")?.strings().orEmpty()
-            Choice("Paid by", methods, method) { method = methods[it] }
-            Field("Reference (e.g. transfer number)", reference, { reference = it })
-            if (setup.optBoolean("has_till") && method == "Cash") {
-                Row(Modifier.fillMaxWidth().clickable { fromTill = !fromTill }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(fromTill, { fromTill = it })
-                    Text("The cash came out of the till")
-                }
-            }
-        }
         Text("Supplier's invoice (photo or PDF)", fontWeight = FontWeight.SemiBold, color = Brand.ink)
         files.toList().forEachIndexed { index, file ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,11 +191,8 @@ fun NewPurchase(api: Api, close: () -> Unit, saved: () -> Unit) {
                             // The token stays the same for this form, so a second tap is the same purchase.
                             val body = JSONObject().put("token", setup.text("token"))
                                 .put("supplier_id", supplier!!.getInt("id")).put("invoice_no", invoiceNo)
-                                .put("purchase_date", date).put("payment", payment).put("items", items)
+                                .put("purchase_date", date).put("payment", "paid").put("items", items)
                                 .put("tax_rate", setup.text("vat")).put("notes", notes)
-                            if (due.isNotBlank()) body.put("due_date", due)
-                            if (payment == "partial") body.put("amount", amount)
-                            if (payment != "none") body.put("method", method).put("reference", reference).put("from_till", fromTill && method == "Cash")
                             if (code.isNotBlank()) body.put("auth_code", code)
                             recorded = api.post("/purchases", body).getInt("id")
                         }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +64,6 @@ val modules = mapOf(
     Tab.Deliveries to Module("/deliveries", "Search customer"),
     Tab.Purchases to Module("/purchases", "Search purchase or invoice #"),
     Tab.Suppliers to Module("/suppliers", "Search suppliers"),
-    Tab.Expenses to Module("/expenses"),
 )
 
 private fun toneColour(tone: String): Color = when (tone) {
@@ -74,7 +74,7 @@ private fun toneColour(tone: String): Color = when (tone) {
 }
 
 @Composable
-private fun Figure(label: String, value: String, colour: Color, modifier: Modifier) {
+fun FigureTile(label: String, value: String, colour: Color, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(colour).padding(12.dp)) {
         Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, maxLines = 2)
         Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, maxLines = 1)
@@ -95,7 +95,7 @@ fun Chips(options: List<Pair<String, String>>, selected: String, pick: (String) 
 
 /** One row of a list: title and figure, sub line and badge, then detail lines. */
 @Composable
-private fun ListCard(row: JSONObject, onClick: (() -> Unit)? = null) {
+fun ListCard(row: JSONObject, onClick: (() -> Unit)? = null) {
     val tag = row.text("tag")
     val bold = row.optBoolean("bold")
     Panel(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), onClick = onClick) {
@@ -160,7 +160,7 @@ fun ModuleScreen(api: Api, module: Module, canAdd: Boolean = false) {
                 if (cards.isNotEmpty()) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val colours = listOf(Color(0xFF1565C0), Brand.red)
-                        cards.take(2).forEachIndexed { i, card -> Figure(card.text("label"), card.text("value"), colours[i], Modifier.weight(1f)) }
+                        cards.take(2).forEachIndexed { i, card -> FigureTile(card.text("label"), card.text("value"), colours[i], Modifier.weight(1f)) }
                     }
                 }
             },
@@ -239,7 +239,7 @@ private fun ReportView(api: Api, key: String, title: String, back: () -> Unit) {
                 val colours = listOf(Color(0xFF1565C0), Brand.red, Brand.good, Color(0xFFF57C00))
                 data.list("cards").chunked(2).forEachIndexed { r, pair ->
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEachIndexed { i, card -> Figure(card.text("label"), card.text("value"), colours[(r * 2 + i) % colours.size], Modifier.weight(1f)) }
+                        pair.forEachIndexed { i, card -> FigureTile(card.text("label"), card.text("value"), colours[(r * 2 + i) % colours.size], Modifier.weight(1f)) }
                         if (pair.size == 1) Column(Modifier.weight(1f)) {}
                     }
                 }
@@ -248,6 +248,62 @@ private fun ReportView(api: Api, key: String, title: String, back: () -> Unit) {
                     val rows = section.list("rows")
                     if (rows.isEmpty()) Text(section.text("empty"), Modifier.padding(horizontal = 16.dp), fontSize = 12.sp, color = Brand.muted)
                     rows.forEach { ListCard(it) }
+                }
+            }
+        }
+    }
+}
+
+/** Expenses wait for the Owner's approval; the Owner approves or rejects right in the list. */
+@Composable
+fun ExpensesScreen(api: Api, session: Session) {
+    var chip by remember { mutableStateOf("") }
+    var chips by remember { mutableStateOf<JSONObject?>(null) }
+    var cards by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var refresh by remember { mutableStateOf(0) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    fun decide(id: Int, approve: Boolean) {
+        busy = true
+        problem = null
+        scope.launch {
+            try {
+                api.post("/expenses/$id/" + if (approve) "approve" else "reject")
+                refresh++
+            } catch (e: ApiError) {
+                problem = e.message
+            }
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        chips?.let { setup ->
+            val options = setup.list("options").map { it.text("key") to it.text("label") }
+            if (options.isNotEmpty()) Chips(listOf("" to "All") + options, chip) { chip = it }
+        }
+        ErrorText(problem)
+        PagedList(
+            api, "/expenses", mapOf("category" to chip), refresh,
+            onPage = { json -> chips = json.optJSONObject("chips"); cards = json.list("cards") },
+            header = {
+                if (cards.isNotEmpty()) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val colours = listOf(Color(0xFFF57C00), Brand.red)
+                        cards.take(2).forEachIndexed { i, card -> FigureTile(card.text("label"), card.text("value"), colours[i], Modifier.weight(1f)) }
+                    }
+                }
+            },
+        ) { row ->
+            Column {
+                ListCard(row)
+                if (session.owner && row.optBoolean("can_decide")) {
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.Button(enabled = !busy, onClick = { decide(row.getInt("id"), true) }) { Text("Approve") }
+                        androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { decide(row.getInt("id"), false) }) { Text("Reject") }
+                    }
                 }
             }
         }

@@ -28,7 +28,7 @@ class TenancyAndScopeTest extends TestCase
         $o->delete("/users/{$bMember->id}")->assertNotFound();
 
         $this->assertNotSame('Hacked', $bMember->fresh()->name);
-        $this->assertSame(12, $this->role($b, 'Accountant')->permissionCount(), 'B\'s role untouched');
+        $this->assertSame(13, $this->role($b, 'Accountant')->permissionCount(), 'B\'s role untouched');
         $this->assertSame(1, Store::withoutGlobalScope('business')->where('business_id', $b->business_id)->count(), 'B\'s store not deleted');
     }
 
