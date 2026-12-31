@@ -9,7 +9,6 @@
     <a class="btn" href="{{ route('reports.print', $query) }}" target="_blank">Print</a>
     @can('reports.export')
       <a class="btn" href="{{ route('reports.pdf', $query) }}">PDF</a>
-      <a class="btn primary" href="{{ route('reports.excel', $query) }}">Excel</a>
     @endcan
   </div>
 </div>
@@ -64,5 +63,4 @@
   <div class="card table-scroll"><h2>{{ $table['title'] }}</h2>@include('reports._table')</div>
 @endforeach
 
-@foreach(collect($tables)->where('excelOnly', true) as $table)<p class="help">The Excel file also has “{{ $table['title'] }}”, line by line.</p>@endforeach
 @endsection

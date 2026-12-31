@@ -14,7 +14,6 @@
         <a class="btn" href="{{ route('reports.print', $key) }}" target="_blank">Print</a>
         @can('reports.export')
           <a class="btn" href="{{ route('reports.pdf', $key) }}">PDF</a>
-          <a class="btn" href="{{ route('reports.excel', $key) }}">Excel</a>
         @endcan
       </div>
     </div>

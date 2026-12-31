@@ -287,7 +287,7 @@ class ReportsTest extends TestCase
         $this->get('/reports/tax')->assertNotFound();
 
         foreach (['daily', 'sales', 'expenses', 'financial'] as $report) {
-            $this->get("/reports/{$report}".self::DECEMBER)->assertOk()->assertSee('Apply')->assertSee('Excel');
+            $this->get("/reports/{$report}".self::DECEMBER)->assertOk()->assertSee('Apply')->assertDontSee('Excel');
             $this->get("/reports/{$report}/print".self::DECEMBER)->assertOk()->assertSee('01/12/2026 to 15/12/2026');
 
             $pdf = $this->get("/reports/{$report}/pdf".self::DECEMBER)->assertOk()->assertHeader('Content-Type', 'application/pdf');
