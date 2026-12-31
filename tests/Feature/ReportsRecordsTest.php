@@ -236,16 +236,19 @@ class ReportsRecordsTest extends TestCase
         $this->assertSame([20.0, -10.0, -3.0, -2.0], [$water['From warehouse'], $water['Sold'], $water['Damaged'], $water['Count corrections']]);
 
         $cards = $this->cards($url);
-        $this->assertSame((int) ($this->stock($this->malt) * 30000 + $this->stock($this->water) * 10000), $cards['Stock value at cost']);
-        $this->assertSame($cards['Stock value at cost'], $this->table($url, 'Stock on hand')['foot'][5]);
+        $this->assertSame((int) ($this->stock($this->malt) * 30000 + $this->stock($this->water) * 10000), $cards['Closing stock value']);
+        $this->assertSame($cards['Closing stock value'], $this->table($url, 'Stock on hand')['foot'][5]);
         // Water is under its minimum of 200.
         $this->assertSame(1, $cards['Low stock']);
         $this->assertSame(['Water 75cl'], array_keys($this->rows($url, 'Low stock')));
         // Stock on hand is as it was at the end date: at the end of November nothing had moved yet.
         $november = '/reports/inventory?from=2026-11-01&to=2026-11-30';
-        $this->assertSame(960 * 30000 + 100 * 10000, $this->cards($november)['Stock value at cost']);
+        $this->assertSame(960 * 30000 + 100 * 10000, $this->cards($november)['Closing stock value']);
         $this->assertSame(960.0, $this->rows($november, 'Stock on hand')['Malt 33cl'][2]);
         $this->assertSame([], $this->table($november, 'Movements by product')['rows']);
+        // Opening and closing for a period: December opens with what November closed with.
+        $this->assertSame(960 * 30000 + 100 * 10000, $this->cards($url)['Opening stock value']);
+        $this->assertSame($cards['Closing stock value'], $this->cards($url)['Closing stock value']);
         $this->get($november)->assertSee('as they were at the end of');
     }
 
@@ -375,7 +378,7 @@ class ReportsRecordsTest extends TestCase
 
         $this->assertSame(0, $this->cards('/reports/customers'.self::DECEMBER)['Owed to you now']);
         $this->assertSame(0, $this->cards('/reports/products'.self::DECEMBER)['Revenue']);
-        $this->assertSame(0, $this->cards('/reports/inventory'.self::DECEMBER)['Stock value at cost']);
+        $this->assertSame(0, $this->cards('/reports/inventory'.self::DECEMBER)['Closing stock value']);
         $this->assertSame(0, $this->cards('/reports/damaged'.self::DECEMBER)['Damaged crates']);
         $this->assertSame(0, $this->cards('/reports/staff'.self::DECEMBER)['Total sales']);
         $this->assertSame(0, $this->cards('/reports/purchases'.self::DECEMBER.'&supplier='.$this->supplier->id)['Purchases']);

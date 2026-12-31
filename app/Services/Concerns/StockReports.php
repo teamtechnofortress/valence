@@ -37,6 +37,8 @@ trait StockReports
         $asAtNow = $f['to'] >= $today;
         $after = $asAtNow ? collect() : $this->movements(['from' => Carbon::parse($f['to'])->addDay()->toDateString(), 'to' => $today] + $f)->groupBy('product_id');
         $unsure = [];
+        // Opening is the stock at the end of the day before the first date, worked out the same way.
+        $opening = $this->stockValueAt($products, Carbon::parse($f['from'])->subDay()->toDateString(), $today, $f);
 
         $rows = $low = [];
         $value = $retail = $out = 0;
@@ -95,7 +97,8 @@ trait StockReports
         return [
             'cards' => [
                 $this->card('Products', $products->count(), 'int'),
-                $this->card('Stock value at cost', $value, note: $asAtNow ? 'As at now' : 'As at '.$this->date($f['to'])),
+                $this->card('Opening stock value', $opening, note: 'At cost, start of '.$this->date($f['from'])),
+                $this->card('Closing stock value', $value, note: 'At cost, '.($asAtNow ? 'as at now' : 'end of '.$this->date($f['to']))),
                 $this->card('Value at selling price', $retail),
                 $this->card('Low stock', count($low), 'int', 'Including out of stock'),
                 $this->card('Out of stock', $out, 'int'),
@@ -119,6 +122,22 @@ trait StockReports
                 $unsure ? 'Products with sizes are shown as they are now: '.implode(', ', $unsure).'.' : null,
             ]),
         ];
+    }
+
+    /** The value at cost of everything on the shelf at the end of $day: today's stock less what moved after that day. */
+    private function stockValueAt(Collection $products, string $day, string $today, array $f): int
+    {
+        $after = $day >= $today ? collect() : $this->movements(['from' => Carbon::parse($day)->addDay()->toDateString(), 'to' => $today] + $f)->groupBy('product_id');
+        $value = 0;
+        foreach ($products as $p) {
+            $back = $p->has_variants ? 0.0 : (float) ($after[$p->id] ?? collect())->sum('qty');
+            foreach ($p->has_variants ? $p->variants : [null] as $v) {
+                $stock = $v ? (float) $v->stock : (float) $p->stock - $back;
+                $value += (int) round($stock * (int) ($v?->cost ?? $p->cost));
+            }
+        }
+
+        return $value;
     }
 
     /** @return Collection<int, array{day: string, product_id: int, type: string, qty: float, reference: ?string}> */
