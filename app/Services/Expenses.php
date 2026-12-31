@@ -31,7 +31,14 @@ class Expenses
         return Carbon::now($this->settings->get($businessId, 'timezone'))->toDateString();
     }
 
+    /** What counts: approved expenses only. Reports, the dashboard and the day summary all come through here. */
     public function query(?string $from = null, ?string $to = null, ?string $category = null): Builder
+    {
+        return $this->listing($from, $to, $category)->approved();
+    }
+
+    /** Every expense, whatever its status, for the Expenses page. */
+    public function listing(?string $from = null, ?string $to = null, ?string $category = null): Builder
     {
         return Expense::query()
             ->when($from, fn (Builder $q) => $q->whereDate('expense_date', '>=', $from))
@@ -58,9 +65,9 @@ class Expenses
 
         try {
             return DB::transaction(function () use ($user, $data, $values) {
-                $expense = Expense::create($values + ['store_id' => $user->store()?->id, 'user_id' => $user->id, 'client_token' => $data['token']]);
+                $expense = Expense::create($values + $this->decision($user) + ['store_id' => $user->store()?->id, 'user_id' => $user->id, 'client_token' => $data['token']]);
                 $this->drawer($user, $expense, $this->datedToday($expense));
-                ActivityLogger::log('create', 'Expenses', 'Recorded '.$this->describe($expense), $user);
+                ActivityLogger::log('create', 'Expenses', 'Recorded '.$this->describe($expense).($expense->isApproved() ? '' : ' (waiting for the Owner to approve)'), $user);
 
                 return $expense;
             });
@@ -76,11 +83,33 @@ class Expenses
         $values = $this->values($user, $data, $paidBy);
 
         DB::transaction(function () use ($user, $expense, $values, $before, $paidBy) {
-            $expense->update($values);
+            // Anyone but the Owner changing an expense sends it back for approval, so an approved figure cannot be edited quietly.
+            $expense->update($values + ($user->isOwner() ? [] : ['status' => 'pending', 'decided_by' => null, 'decided_at' => null]));
             if ($expense->wasChanged()) {
                 $this->drawer($user, $expense, $paidBy !== 'Cash' && $this->datedToday($expense));
                 ActivityLogger::log('update', 'Expenses', "Changed {$before} to ".$this->describe($expense), $user);
             }
+        });
+    }
+
+    /** @return array{status: string, decided_by: ?int, decided_at: ?Carbon} the Owner's own expenses need no approval */
+    private function decision(User $user): array
+    {
+        return $user->isOwner() ? ['status' => 'approved', 'decided_by' => $user->id, 'decided_at' => now()] : ['status' => 'pending', 'decided_by' => null, 'decided_at' => null];
+    }
+
+    /** Only the Owner decides. An approved cash expense leaves the cash register now. */
+    public function decide(User $user, Expense $expense, bool $approve): void
+    {
+        abort_unless($user->isOwner(), 403, 'Only the Owner can approve or reject expenses.');
+        if ($expense->status !== 'pending') {
+            $this->fail('expense', 'This expense was already '.strtolower(Expense::STATUSES[$expense->status]).'.');
+        }
+
+        DB::transaction(function () use ($user, $expense, $approve) {
+            $expense->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $user->id, 'decided_at' => now()]);
+            $this->drawer($user, $expense, $approve);
+            ActivityLogger::log($approve ? 'approve' : 'reject', 'Expenses', ($approve ? 'Approved ' : 'Rejected ').$this->describe($expense), $user);
         });
     }
 
@@ -154,7 +183,7 @@ class Expenses
 
                     continue;
                 }
-                Expense::create($row + ['store_id' => $user->store()?->id, 'user_id' => $user->id, 'client_token' => 'imp-'.Str::uuid()]);
+                Expense::create($row + $this->decision($user) + ['store_id' => $user->store()?->id, 'user_id' => $user->id, 'client_token' => 'imp-'.Str::uuid()]);
                 $added++;
             }
         });
@@ -184,7 +213,7 @@ class Expenses
         if (! $start && ! $posted->exists()) {
             return;
         }
-        $due = ! $expense->trashed() && $expense->method === 'Cash' ? -$expense->amount : 0;
+        $due = ! $expense->trashed() && $expense->isApproved() && $expense->method === 'Cash' ? -$expense->amount : 0;
         $change = $due - (int) $posted->sum('amount');
         if ($change === 0) {
             return;

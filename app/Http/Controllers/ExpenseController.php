@@ -20,12 +20,13 @@ class ExpenseController extends Controller
 
     public function index(Request $request)
     {
-        $filters = collect(['category', 'from', 'to'])->mapWithKeys(fn ($k) => [$k => $request->query($k)])
+        $filters = collect(['category', 'from', 'to', 'status'])->mapWithKeys(fn ($k) => [$k => $request->query($k)])
             ->filter(fn ($v) => is_string($v) && trim($v) !== '')->all();
         $validator = Validator::make($filters, [
             'category' => [Rule::in(Expense::CATEGORIES)],
             'from' => ['date_format:Y-m-d'],
             'to' => ['date_format:Y-m-d'],
+            'status' => [Rule::in(array_keys(Expense::STATUSES))],
         ]);
         if ($validator->fails()) {
             return redirect()->route('expenses.index')->withErrors($validator);
@@ -36,9 +37,12 @@ class ExpenseController extends Controller
         $total = $byCategory->sum('total');
         $records = $byCategory->sum('records');
         $month = Carbon::parse($this->expenses->today($request->user()->business_id));
+        $waiting = $this->expenses->listing(...$args)->where('status', 'pending');
 
         return view('expenses.index', [
-            'expenses' => $this->expenses->query(...$args)->with('user')->orderByDesc('expense_date')->orderByDesc('id')->paginate(25)->withQueryString(),
+            'expenses' => $this->expenses->listing(...$args)->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+                ->with(['user', 'decider'])->orderByRaw("status = 'pending' desc")->orderByDesc('expense_date')->orderByDesc('id')->paginate(25)->withQueryString(),
+            'waiting' => ['count' => (clone $waiting)->count(), 'amount' => (int) (clone $waiting)->sum('amount')],
             'filters' => $filters,
             'byCategory' => $byCategory,
             'stats' => [
@@ -72,6 +76,20 @@ class ExpenseController extends Controller
         $this->expenses->update($request->user(), $expense, $this->validated($request));
 
         return redirect()->route('expenses.index')->with('success', 'Expense updated.');
+    }
+
+    public function approve(Request $request, Expense $expense)
+    {
+        $this->expenses->decide($request->user(), $expense, true);
+
+        return redirect()->route('expenses.index')->with('success', $expense->category.' expense of '.money($expense->amount).' approved.');
+    }
+
+    public function reject(Request $request, Expense $expense)
+    {
+        $this->expenses->decide($request->user(), $expense, false);
+
+        return redirect()->route('expenses.index')->with('success', $expense->category.' expense of '.money($expense->amount).' rejected.');
     }
 
     public function destroy(Request $request, Expense $expense)

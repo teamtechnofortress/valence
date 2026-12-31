@@ -107,6 +107,43 @@ class ExpensesTest extends TestCase
         $this->assertSame(0, $drawer());
     }
 
+    public function test_an_expense_from_anyone_but_the_owner_waits_for_the_owners_approval(): void
+    {
+        $drawer = fn () => (int) RegisterEntry::withoutGlobalScope('business')->whereNotNull('expense_id')->sum('amount');
+        $manager = $this->addMember($this->owner, 'Manager');
+
+        // The Owner's own expense is approved at once.
+        $this->add(['amount' => '1,000'])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', -100000], [$this->expenses()->firstOrFail()->status, $drawer()]);
+
+        // The manager's waits: not in the totals, reports or register.
+        $this->signedIn($manager)->add(['amount' => '5,000'])->assertSessionHasNoErrors();
+        $pending = $this->expenses()->where('user_id', $manager->id)->firstOrFail();
+        $this->assertSame('pending', $pending->status);
+        $this->assertSame(-100000, $drawer());
+        $this->assertSame(['Transport' => 100000], $this->byCategory());
+        $this->get('/expenses')->assertOk()->assertSee('waiting for the Owner to approve')->assertDontSee("/expenses/{$pending->id}/approve", false);
+
+        // Only the Owner decides.
+        $this->post("/expenses/{$pending->id}/approve")->assertForbidden();
+        $this->signedIn($this->owner)->get('/expenses')->assertSee("/expenses/{$pending->id}/approve", false);
+        $this->post("/expenses/{$pending->id}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(['approved', $this->owner->id, -600000], [$pending->fresh()->status, $pending->fresh()->decided_by, $drawer()]);
+        $this->assertSame(['Transport' => 600000], $this->byCategory());
+        $this->post("/expenses/{$pending->id}/reject")->assertSessionHasErrors('expense'); // already decided
+
+        // The manager changing an approved expense sends it back for approval and the cash goes back in the register.
+        $this->signedIn($manager)->put("/expenses/{$pending->id}", $this->form(['amount' => '9,000']))->assertSessionHasNoErrors();
+        $this->assertSame(['pending', -100000], [$pending->fresh()->status, $drawer()]);
+
+        // A rejected expense stays visible and never counts.
+        $this->signedIn($this->owner)->post("/expenses/{$pending->id}/reject")->assertSessionHasNoErrors();
+        $this->assertSame('rejected', $pending->fresh()->status);
+        $this->assertSame(-100000, $drawer());
+        $this->assertSame(['Transport' => 100000], $this->byCategory());
+        $this->get('/expenses')->assertSee('Rejected');
+    }
+
     public function test_bad_input_is_refused(): void
     {
         $this->add(['category' => 'Beer'])->assertSessionHasErrors('category');

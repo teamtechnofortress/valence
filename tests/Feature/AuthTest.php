@@ -65,6 +65,17 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($owner);
     }
 
+    public function test_signing_in_lands_on_the_dashboard_not_the_page_that_was_open_before(): void
+    {
+        $owner = $this->registerBusiness();
+        auth()->logout();
+
+        // Sent to the login page from the till; after signing in the way back is the Dashboard.
+        $this->get('/sales/create')->assertRedirect('/login');
+        $this->post('/login', ['mode' => 'email', 'identifier' => $owner->email, 'password' => self::PASSWORD])->assertRedirect('/');
+        $this->get('/')->assertRedirect('/dashboard');
+    }
+
     public function test_the_single_sign_in_box_works_out_email_or_username_by_itself(): void
     {
         $owner = $this->registerBusiness();

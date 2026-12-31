@@ -173,6 +173,30 @@ class PurchasesTest extends TestCase
         $this->get('/purchases')->assertOk()->assertSee($purchase->number)->assertSee('Paid')->assertDontSee('Balance');
     }
 
+    public function test_cartons_bought_become_the_packs_they_are_sold_in(): void
+    {
+        $bid = $this->owner->business_id;
+        $fanta = Product::create(['business_id' => $bid, 'name' => 'Can Fanta', 'sku' => 'FANTA-CAN', 'unit' => 'Pack', 'cost' => 100000, 'selling_price' => 120000, 'stock' => 0]);
+        $this->signedIn($this->owner)->get('/purchases/create')->assertOk();
+        $this->artisan('valence:set-purchase-pack', ['--sku-ends' => 'CAN', '--size' => 4, '--unit' => 'Carton'])->expectsConfirmation('Set these 1 products to be bought in Cartons of 4?', 'yes')->assertSuccessful();
+        $this->assertSame(4, $fanta->fresh()->purchase_pack_size);
+
+        $this->get('/purchases/create')->assertSee('Can Fanta — Carton of 4 Pack')->assertSee('data-cost="400000"', false);
+        $this->post('/purchases', $this->form(['payment' => 'paid', 'items' => [['what' => "{$fanta->id}::", 'qty' => '99', 'received' => '99', 'cost' => '4000.00']]]))->assertSessionHasNoErrors();
+
+        $fanta->refresh();
+        $this->assertSame(396.0, (float) $fanta->stock, '99 cartons put 396 packs on the shelf');
+        $this->assertSame([100000, 120000], [$fanta->cost, $fanta->selling_price], 'cost and price per pack are unchanged');
+        $this->assertSame('Carton of 4', PurchaseItem::firstOrFail()->unitLabel());
+    }
+
+    public function test_a_product_form_sets_how_it_is_bought(): void
+    {
+        $this->signedIn($this->owner)->post('/products', ['name' => 'Can Sprite', 'sku' => 'SPRITE-CAN', 'unit' => 'Pack', 'cost' => '1,000', 'selling_price' => '1,200',
+            'stock' => '0', 'status' => 'active', 'purchase_pack_size' => '4', 'purchase_pack_unit' => 'Carton'])->assertSessionHasNoErrors();
+        $this->assertSame([4, 'Carton'], [Product::where('sku', 'SPRITE-CAN')->value('purchase_pack_size'), Product::where('sku', 'SPRITE-CAN')->value('purchase_pack_unit')]);
+    }
+
     public function test_the_form_is_stock_only_with_no_prices_or_totals(): void
     {
         $this->signedIn($this->owner)->get('/purchases/create')->assertSee('Qty Inv.')->assertSee('Qty Rcvd')->assertSee('Our Records')->assertSee('Total Qty Rcvd')

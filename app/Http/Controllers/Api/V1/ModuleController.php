@@ -317,10 +317,12 @@ class ModuleController extends Controller
             $expense->category,
             $this->day($expense->expense_date).' · '.$expense->user->name,
             money($expense->amount),
-            lines: array_values(array_filter([$expense->note, $expense->reference ? 'Receipt '.$expense->reference : null])),
+            Expense::STATUSES[$expense->status],
+            ['pending' => 'plan', 'approved' => 'ok', 'rejected' => 'bad'][$expense->status],
+            array_values(array_filter([$expense->note, $expense->reference ? 'Receipt '.$expense->reference : null])),
         ), [
-            ['label' => 'Spent (shown)', 'value' => money((int) (clone $query)->sum('amount'))],
-            ['label' => 'Spent this month', 'value' => money((int) (clone $query)->whereDate('expense_date', '>=', $monthStart)->sum('amount'))],
+            ['label' => 'Spent (approved, shown)', 'value' => money((int) (clone $query)->approved()->sum('amount'))],
+            ['label' => 'Spent this month', 'value' => money((int) (clone $query)->approved()->whereDate('expense_date', '>=', $monthStart)->sum('amount'))],
         ], array_combine(Expense::CATEGORIES, Expense::CATEGORIES), param: 'category');
     }
 

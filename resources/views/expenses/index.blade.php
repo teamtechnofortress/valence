@@ -12,7 +12,14 @@
   <div class="card"><div class="stat-label">Average expense</div><div class="stat" data-figure="average">{{ money($stats['average']) }}</div></div>
 </div>
 
+@if($waiting['count'] > 0)
+  <div class="banner info" role="status">{{ $waiting['count'] }} {{ \Illuminate\Support\Str::plural('expense', $waiting['count']) }} ({{ money($waiting['amount']) }}) waiting for the Owner to approve.
+    They are not counted in the totals, reports or cash register until approved.</div>
+@endif
+
 <form class="card filters" method="GET" action="{{ route('expenses.index') }}">
+  <div><label for="f-status">Status</label><select id="f-status" name="status"><option value="">All</option>
+    @foreach(\App\Models\Expense::STATUSES as $key => $label)<option value="{{ $key }}" @selected($value('status') === $key)>{{ $label }}</option>@endforeach</select></div>
   <div><label for="f-category">Category</label><select id="f-category" name="category"><option value="">All</option>
     @foreach(\App\Models\Expense::CATEGORIES as $category)<option @selected($value('category') === $category)>{{ $category }}</option>@endforeach</select></div>
   <div><label for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ $value('from') }}"></div>
@@ -38,7 +45,7 @@
 
 <div class="card table-scroll credit-list">
   <table data-table="expenses">
-    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid by</th><th>Recorded by</th><th class="right">Amount</th><th></th></tr></thead>
+    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid by</th><th>Recorded by</th><th>Status</th><th class="right">Amount</th><th></th></tr></thead>
     <tbody>
     @forelse($expenses as $expense)
       <tr>
@@ -47,8 +54,14 @@
         <td>{{ $expense->note ?? '—' }}@if($expense->reference)<div class="small muted">Receipt {{ $expense->reference }}</div>@endif</td>
         <td>{{ $expense->method ?? '—' }}</td>
         <td>{{ $expense->user->name }}</td>
+        <td><span class="badge {{ ['pending' => 'plan', 'approved' => 'ok', 'rejected' => 'bad'][$expense->status] }}">{{ \App\Models\Expense::STATUSES[$expense->status] }}</span>
+          @if($expense->status !== 'pending' && $expense->decider)<div class="small muted">by {{ $expense->decider->name }}</div>@endif</td>
         <td class="right">{{ money($expense->amount) }}</td>
         <td class="right">
+          @if($user->isOwner() && $expense->status === 'pending')
+            <form method="POST" action="{{ route('expenses.approve', $expense) }}" style="display:inline">@csrf<button class="btn sm primary">Approve</button></form>
+            <form method="POST" action="{{ route('expenses.reject', $expense) }}" style="display:inline" onsubmit="return confirm('Reject this expense of {{ money($expense->amount) }}?')">@csrf<button class="btn sm">Reject</button></form>
+          @endif
           @if($user->hasPermission('expenses.edit'))<a class="btn sm" href="{{ route('expenses.edit', $expense) }}">Edit</a>@endif
           @if($user->hasPermission('expenses.delete'))
             <form method="POST" action="{{ route('expenses.destroy', $expense) }}" style="display:inline" onsubmit="return confirm('Delete this expense of {{ money($expense->amount) }}?')">@csrf @method('DELETE')<button class="btn sm">Delete</button></form>
@@ -56,7 +69,7 @@
         </td>
       </tr>
     @empty
-      <tr><td colspan="7" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No expenses match.' : 'No expenses yet.' }}</td></tr>
+      <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No expenses match.' : 'No expenses yet.' }}</td></tr>
     @endforelse
     </tbody>
   </table>

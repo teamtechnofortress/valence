@@ -51,6 +51,13 @@
     <div><label for="selling_price">Selling Price (₦)</label><input type="text" id="selling_price" name="selling_price" value="{{ old('selling_price', $product->exists ? Money::toInput($product->selling_price) : '') }}" placeholder="0.00"></div>
   </div>
   <div class="grid-2">
+    <div><label for="purchase_pack_size">Bought in packs of (leave 1 if bought the way it is sold)</label>
+      <input type="text" id="purchase_pack_size" name="purchase_pack_size" inputmode="numeric" value="{{ old('purchase_pack_size', $product->exists ? $product->purchase_pack_size : 1) }}">
+      <div class="help">For example a canned drink sold in packs of 6 but bought in cartons of 24 is 4. Recording a purchase of 100 cartons then adds 400 to stock.</div></div>
+    <div><label for="purchase_pack_unit">What the bought pack is called</label>
+      <input type="text" id="purchase_pack_unit" name="purchase_pack_unit" maxlength="50" value="{{ old('purchase_pack_unit', $product->purchase_pack_unit) }}" placeholder="Carton"></div>
+  </div>
+  <div class="grid-2">
     <div><label for="stock">Quantity in Stock</label>
       @if($lockStock)<input type="text" id="stock" value="{{ $product->displayStock() }}" disabled><div class="help">Change stock through Stock Count; a manager approves it.</div>
       @else<input type="text" id="stock" name="stock" value="{{ old('stock', $product->exists ? $product->displayStock() : '') }}" placeholder="0"><div class="help">Fractional quantities are allowed.</div>@endif</div>

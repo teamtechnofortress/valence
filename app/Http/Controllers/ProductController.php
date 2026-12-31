@@ -320,6 +320,8 @@ class ProductController extends Controller
             'barcode' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
             'unit' => ['nullable', 'string', 'max:50'],
+            'purchase_pack_size' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'purchase_pack_unit' => ['nullable', 'string', 'max:50'],
             'cost' => ['nullable', Quantity::rule()],
             'selling_price' => ['nullable', Quantity::rule()],
             'stock' => ['nullable', Quantity::rule()],
@@ -382,6 +384,12 @@ class ProductController extends Controller
             'expiry_date' => $v['expiry_date'] ?? null,
             'status' => $v['status'],
         ];
+
+        // Only when the form sent them, so another screen saving the product leaves how it is bought alone.
+        if ($request->has('purchase_pack_size')) {
+            $attrs['purchase_pack_size'] = max(1, (int) $request->input('purchase_pack_size'));
+            $attrs['purchase_pack_unit'] = trim((string) $request->input('purchase_pack_unit')) ?: null;
+        }
 
         // The form no longer shows a brand, so one already saved is left alone.
         if ($request->hasAny(['brand_id', 'brand_new'])) {

@@ -14,7 +14,7 @@
     <div><label for="method">Paid by <span class="req">*</span></label>
       <select id="method" name="method" required><option value="">Choose</option>
         @foreach($methods as $method)<option @selected(old('method', $expense->method) === $method)>{{ $method }}</option>@endforeach</select>
-      <p class="help">Cash dated today is taken out of the cash register.</p></div>
+      <p class="help">Cash is taken out of the cash register once the Owner approves the expense.</p></div>
     <div><label for="expense_date">Date <span class="req">*</span></label>
       <input type="date" id="expense_date" name="expense_date" required max="{{ $today }}" value="{{ old('expense_date', $expense->expense_date?->toDateString() ?? $today) }}"></div>
     <div><label for="reference">Receipt reference</label><input type="text" id="reference" name="reference" maxlength="100" value="{{ old('reference', $expense->reference) }}"></div>

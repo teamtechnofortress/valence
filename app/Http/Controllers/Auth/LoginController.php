@@ -82,7 +82,8 @@ class LoginController extends Controller
         $request->session()->regenerate();
         ActivityLogger::log('sign-in', 'Auth', 'Signed in', $user);
 
-        return redirect()->intended(route('home'));
+        // Always the Dashboard (or the first page the role may open), never the page that was open when the session ended.
+        return redirect()->route('home');
     }
 
     public function logout(Request $request)

@@ -328,6 +328,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/expenses/import', [ExpenseController::class, 'import'])->middleware('permission:expenses.create')->name('expenses.import');
         Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->middleware('permission:expenses.edit')->whereNumber('expense')->name('expenses.edit');
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->middleware('permission:expenses.edit')->whereNumber('expense')->name('expenses.update');
+        Route::post('/expenses/{expense}/approve', [ExpenseController::class, 'approve'])->middleware('permission:expenses.view')->whereNumber('expense')->name('expenses.approve');
+        Route::post('/expenses/{expense}/reject', [ExpenseController::class, 'reject'])->middleware('permission:expenses.view')->whereNumber('expense')->name('expenses.reject');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->middleware('permission:expenses.delete')->whereNumber('expense')->name('expenses.destroy');
 
         // Stock control: counts with approval, damaged stock, batches

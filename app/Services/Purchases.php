@@ -337,8 +337,11 @@ class Purchases
         $tier = $item['bulk_id'] ? ($product->bulkPrices->firstWhere('id', (int) $item['bulk_id']) ?? $this->fail('items', "That pack size of {$product->name} no longer exists.")) : null;
         $name = $product->name.($variant ? ' ('.$variant->label().')' : '');
 
-        return $this->priced($user, $product, $variant, $name, $tier?->bulk_unit ?? $product->unit, $tier?->units_per_bulk ?? 1,
-            $tier?->price, $item);
+        // A drink bought in cartons but sold in smaller packs: the plain choice is the carton, worth that many packs.
+        $carton = ! $tier && $product->purchase_pack_size > 1;
+
+        return $this->priced($user, $product, $variant, $name, $tier?->bulk_unit ?? ($carton ? ($product->purchase_pack_unit ?: 'Carton') : $product->unit),
+            $tier?->units_per_bulk ?? ($carton ? (int) $product->purchase_pack_size : 1), $tier?->price, $item);
     }
 
     /**
@@ -395,7 +398,10 @@ class Purchases
             foreach ($p->has_variants ? $p->variants : [null] as $v) {
                 $name = $p->name.($v ? ' ('.$v->label().')' : '');
                 $cost = $v?->cost ?? $p->cost;
-                $choices["{$p->id}:".($v?->id).':'] = ['label' => "{$name} — {$p->unit}", 'cost' => $cost];
+                $carton = $p->purchase_pack_size > 1;
+                $choices["{$p->id}:".($v?->id).':'] = $carton
+                    ? ['label' => "{$name} — ".($p->purchase_pack_unit ?: 'Carton')." of {$p->purchase_pack_size} {$p->unit}", 'cost' => $cost * $p->purchase_pack_size]
+                    : ['label' => "{$name} — {$p->unit}", 'cost' => $cost];
                 foreach ($bulk && $p->allow_bulk_sale ? $p->bulkPrices : [] as $tier) {
                     $choices["{$p->id}:".($v?->id).":{$tier->id}"] = ['label' => "{$name} — {$tier->bulk_unit} of {$tier->units_per_bulk}", 'cost' => $cost * $tier->units_per_bulk];
                 }
