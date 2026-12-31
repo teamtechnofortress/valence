@@ -112,7 +112,7 @@ class PurchasesTest extends TestCase
         $this->assertSame(25000, (int) $this->malt->fresh()->cost);
         $this->assertSame(40000, $this->malt->fresh()->selling_price);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Share on WhatsApp')->assertSee('NBC-881')->assertSee('₦6,000.00')->assertSee('₦64,500.00');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Share on WhatsApp')->assertSee('NBC-881')->assertDontSee('₦6,000.00')->assertDontSee('₦64,500.00');
         $this->get("/purchases/{$purchase->id}/print")->assertOk()->assertSee('Bottling Co')->assertSee($purchase->number);
         $this->get('/purchases')->assertOk()->assertSee($purchase->number)->assertSee('Unpaid');
     }
@@ -133,7 +133,7 @@ class PurchasesTest extends TestCase
         $this->assertSame([9.0, 5355000, 401625, 5756625], [$ours['quantity'], $ours['subtotal'] + $ours['excise'], $ours['tax'], $ours['total']]);
         $this->assertSame(6396250 - 5756625, $ours['refund']);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Short by 1')->assertSee('Excise Tax Nig.')->assertDontSee('Selling price')->assertDontSee('Cost each')->assertDontSee('Promo each')->assertSee('Our Records')->assertSee('Refund expected from Supplier');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee('Short by 1')->assertDontSee('Excise Tax Nig.')->assertDontSee('Selling price')->assertDontSee('Cost each')->assertDontSee('Promo each')->assertSee('Our Records')->assertSee('Total Qty Rcvd')->assertDontSee('Refund expected from Supplier');
 
         // Only what arrived can go back.
         $this->sendBack($purchase, '10')->assertSessionHasErrors('qty');
@@ -148,10 +148,37 @@ class PurchasesTest extends TestCase
         $this->assertSame(0, Purchase::withoutGlobalScope('business')->count());
     }
 
-    public function test_the_form_has_the_new_columns_and_no_batch_number(): void
+    public function test_recording_stock_only_adds_the_drinks_and_leaves_cost_and_price_alone(): void
     {
-        $this->signedIn($this->owner)->get('/purchases/create')->assertSee('Qty Inv.')->assertSee('Qty Rcvd')->assertSee('Promo')
-            ->assertSee('Our Records')->assertDontSee('Batch number');
+        $this->signedIn($this->owner)->get('/purchases/create')->assertOk()->assertSee('data-cost="600000"', false);
+
+        // What the form sends: the product's own cost (kept in a hidden field), quantities and nothing else.
+        $this->post('/purchases', $this->form(['items' => [['what' => "{$this->malt->id}::{$this->crate->id}", 'qty' => '10', 'received' => '9', 'cost' => '6000.00']]]))
+            ->assertSessionHasNoErrors();
+
+        $malt = $this->malt->fresh();
+        $this->assertSame(12 + 9 * 24.0, (float) $malt->stock, 'what arrived goes into stock');
+        $this->assertSame([25000, 40000], [$malt->cost, $malt->selling_price], 'cost and price are unchanged');
+    }
+
+    public function test_a_purchase_from_the_form_is_saved_as_paid_with_no_payment_records(): void
+    {
+        $this->signedIn($this->owner)->post('/purchases', $this->form(['payment' => 'paid', 'items' => [['what' => "{$this->malt->id}::{$this->crate->id}", 'qty' => '10', 'cost' => '6000.00']]]))
+            ->assertSessionHasNoErrors();
+
+        $purchase = Purchase::firstOrFail();
+        $this->assertSame('paid', $purchase->paymentStatus());
+        $this->assertSame(0, $purchase->payments()->count(), 'no money is recorded, only the status');
+        $this->assertSame(0, $purchase->balance());
+        $this->get('/purchases')->assertOk()->assertSee($purchase->number)->assertSee('Paid')->assertDontSee('Balance');
+    }
+
+    public function test_the_form_is_stock_only_with_no_prices_or_totals(): void
+    {
+        $this->signedIn($this->owner)->get('/purchases/create')->assertSee('Qty Inv.')->assertSee('Qty Rcvd')->assertSee('Our Records')->assertSee('Total Qty Rcvd')
+            ->assertDontSee('Batch number')->assertDontSee('Cost each')->assertDontSee('Promo')->assertDontSee('Excise Tax Nig.')
+            ->assertDontSee('Line total')->assertDontSee('Total Value of Qty Rcvd')->assertDontSee('Refund expected from Supplier')
+            ->assertDontSee('Total Rebate Value Base')->assertDontSee('VAT Amount');
     }
 
     public function test_a_purchase_can_be_downloaded_as_pdf_for_sharing(): void
@@ -214,7 +241,7 @@ class PurchasesTest extends TestCase
 
         $this->pay($part, '3000', ['method' => 'Cash', 'from_till' => '1'])->assertSessionHasNoErrors();
         $this->assertSame([-300000], $entries());
-        $this->get("/purchases/{$part->id}")->assertSee('This cash came out of the till');
+        $this->get("/purchases/{$part->id}")->assertOk()->assertDontSee('This cash came out of the till');
     }
 
     public function test_every_delivery_needs_an_expiry_date(): void
@@ -245,7 +272,7 @@ class PurchasesTest extends TestCase
 
         $this->assertSame([2000000, 4450000], $this->payments($part));
         $this->assertSame('paid', $part->fresh()->paymentStatus());
-        $this->get("/purchases/{$part->id}")->assertOk()->assertSee('TRF-9')->assertSee('Bank Transfer');
+        $this->get("/purchases/{$part->id}")->assertOk()->assertDontSee('Payment history')->assertDontSee('Record a payment');
         $this->pay($part, '1')->assertSessionHasErrors('amount');
     }
 

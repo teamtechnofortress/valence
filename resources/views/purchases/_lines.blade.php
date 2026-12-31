@@ -1,4 +1,4 @@
-{{-- Product lines with a running total, for a purchase or an order. $paperwork (Record New Purchase) adds excise, batch, expiry and the supplier-invoice totals. --}}
+{{-- Product lines with a running total, for an order. $paperwork (Record New Purchase) is stock only: product, quantity invoiced, quantity received and expiry; no prices or totals. --}}
 <div id="rows">
   @foreach($rows as $i => $row)
   <div class="purchase-row {{ $paperwork ? 'receive' : '' }}">
@@ -6,13 +6,14 @@
       @foreach($choices as $key => $choice)<option value="{{ $key }}" data-cost="{{ $choice['cost'] }}" @selected(($row['what'] ?? '') === $key)>{{ $choice['label'] }}</option>@endforeach</select></div>
     <div class="num"><label>{{ $paperwork ? 'Qty Inv.' : 'Quantity' }}</label><input type="text" inputmode="decimal" name="items[{{ $i }}][qty]" data-field="qty" value="{{ $row['qty'] ?? '' }}"></div>
     @if($paperwork)<div class="num"><label>Qty Rcvd</label><input type="text" inputmode="decimal" name="items[{{ $i }}][received]" data-field="received" value="{{ $row['received'] ?? '' }}"></div>@endif
-    <div class="num wide"><label>Cost each (₦)</label><input type="text" inputmode="decimal" name="items[{{ $i }}][cost]" data-field="cost" value="{{ $row['cost'] ?? '' }}"></div>
     @if($paperwork)
-      <div class="num"><label>Promo (₦)</label><input type="text" inputmode="decimal" placeholder="off each" name="items[{{ $i }}][promo]" data-field="promo" value="{{ $row['promo'] ?? '' }}"></div>
-      <div class="num wide"><label>Excise Tax Nig. (₦)</label><input type="text" inputmode="decimal" placeholder="each" name="items[{{ $i }}][excise]" data-field="excise" value="{{ $row['excise'] ?? '' }}"></div>
+      {{-- Stock only: what each one cost is not asked; it is the product's last known cost, which leaves prices as they are. --}}
+      <input type="hidden" name="items[{{ $i }}][cost]" data-field="cost" value="{{ $row['cost'] ?? '' }}">
       @if($trackExpiry)<div class="date"><label>Expiry date @if($requireExpiry)<span class="req">*</span>@endif</label><input type="date" name="items[{{ $i }}][expiry_date]" data-field="expiry_date" value="{{ $row['expiry_date'] ?? '' }}"></div>@endif
+    @else
+    <div class="num wide"><label>Cost each (₦)</label><input type="text" inputmode="decimal" name="items[{{ $i }}][cost]" data-field="cost" value="{{ $row['cost'] ?? '' }}"></div>
     @endif
-    <div class="line"><label>Line total</label><output data-line>₦0.00</output></div>
+    @if($paperwork)<output data-line hidden></output>@else<div class="line"><label>Line total</label><output data-line>₦0.00</output></div>@endif
     <button type="button" class="btn sm remove-row" aria-label="Remove line">✕</button>
   </div>
   @endforeach
@@ -25,27 +26,13 @@
   <div class="ours-title">Our Records</div>
   <table class="mini" aria-live="polite">
     <tr><td>Total Qty Rcvd</td><td class="right" id="s-received"></td></tr>
-    <tr><td>Total Value of Qty Rcvd</td><td class="right" id="s-ours"></td></tr>
-    <tr><td><b>Refund expected from Supplier</b></td><td class="right"><b id="s-refund"></b></td></tr>
   </table>
 </div>
-@endif
+<input type="hidden" id="tax_rate" name="tax_rate" value="{{ config('wholesale.purchase_vat') }}">
+@else
 <div class="purchase-totals">
   <table class="mini" aria-live="polite">
-    <tr><td>Total quantity{{ $paperwork ? ' (invoice)' : '' }}</td><td class="right" id="s-qty"></td></tr>
-@if($paperwork)
-    <tr><td>Total Rebate Value Base</td><td class="right" id="s-sub"></td></tr>
-    <tr><td>Excise Duty</td><td class="right" id="s-excise"></td></tr>
-    <tr><td>VAT Base</td><td class="right" id="s-base"></td></tr>
-    <tr><td>VAT Amount ({{ config('wholesale.purchase_vat') }}%)</td><td class="right" id="s-tax"></td></tr>
-    <tr><td>WHT</td><td class="right">0%</td></tr>
-    <tr><td>WHT Base</td><td class="right">₦0.00</td></tr>
-    <tr><td>WHT Amount</td><td class="right">₦0.00</td></tr>
-    <tr><td><b>Total Value with VAT, Excise &amp; WHT</b></td><td class="right"><b id="s-total"></b></td></tr>
-  </table>
-  <input type="hidden" id="tax_rate" name="tax_rate" value="{{ config('wholesale.purchase_vat') }}">
-</div>
-@else
+    <tr><td>Total quantity</td><td class="right" id="s-qty"></td></tr>
     <tr><td>Subtotal</td><td class="right" id="s-sub"></td></tr>
     <tr><td><label for="tax_rate" style="margin:0;font-weight:400">Tax %</label></td><td class="right"><input type="text" inputmode="decimal" id="tax_rate" name="tax_rate" value="{{ old('tax_rate', $taxRate ?? '0') }}" style="width:90px;text-align:right"></td></tr>
     <tr><td>Tax</td><td class="right" id="s-tax"></td></tr>
@@ -82,20 +69,12 @@
     });
     var base = sub + excise, rate = Math.round(num(document.getElementById('tax_rate').value) * 1000) / 100000;
     var tax = Math.round(base * rate), total = base + tax;
-    document.getElementById('s-qty').textContent = (units / 1000).toLocaleString('en-NG', { maximumFractionDigits: 3 });
-    document.getElementById('s-sub').textContent = money(sub);
-    if (document.getElementById('s-excise')) {
-      document.getElementById('s-excise').textContent = money(excise);
-      document.getElementById('s-base').textContent = money(base);
-    }
-    if (document.getElementById('s-received')) {
-      var oursBase = ours + oursExcise, oursTotal = oursBase + Math.round(oursBase * rate);
-      document.getElementById('s-received').textContent = (got / 1000).toLocaleString('en-NG', { maximumFractionDigits: 3 });
-      document.getElementById('s-ours').textContent = money(oursTotal);
-      document.getElementById('s-refund').textContent = money(Math.max(0, total - oursTotal));
-    }
-    document.getElementById('s-tax').textContent = money(tax);
-    document.getElementById('s-total').textContent = money(total);
+    var set = function (id, text) { var box = document.getElementById(id); if (box) box.textContent = text; };
+    set('s-qty', (units / 1000).toLocaleString('en-NG', { maximumFractionDigits: 3 }));
+    set('s-sub', money(sub));
+    set('s-received', (got / 1000).toLocaleString('en-NG', { maximumFractionDigits: 3 }));
+    set('s-tax', money(tax));
+    set('s-total', money(total));
   }
   document.getElementById('add-row').addEventListener('click', function () {
     var copy = rows.querySelector('.purchase-row').cloneNode(true), i = next++;
@@ -113,7 +92,7 @@
   rows.addEventListener('change', function (e) {
     if (e.target.dataset.field === 'what') {
       var cost = Number(e.target.selectedOptions[0].dataset.cost) || 0;
-      field(e.target.closest('.purchase-row'), 'cost').value = cost ? (cost / 100).toFixed(2) : '';
+      field(e.target.closest('.purchase-row'), 'cost').value = cost ? (cost / 100).toFixed(2) : '0';
     }
     totals();
   });

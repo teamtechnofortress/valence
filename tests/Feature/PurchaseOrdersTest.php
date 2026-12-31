@@ -155,7 +155,7 @@ class PurchaseOrdersTest extends TestCase
             PurchaseOrderItem::withoutGlobalScope('business')->find($ids[1])->received_quantity,
         ]);
 
-        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee($order->number)->assertSee('₦53,320.00');
+        $this->get("/purchases/{$purchase->id}")->assertOk()->assertSee($order->number)->assertDontSee('₦53,320.00');
         $this->get("/purchase-orders/{$order->id}")->assertOk()->assertSee($purchase->number);
 
         // Once only: the same receipt again changes nothing.

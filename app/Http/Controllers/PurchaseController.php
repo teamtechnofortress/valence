@@ -99,7 +99,7 @@ class PurchaseController extends Controller
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'tax_rate' => ['nullable', 'regex:/^\d{1,3}(\.\d{1,3})?$/'],
-            'payment' => ['required', 'in:full,partial,none'],
+            'payment' => ['required', 'in:full,partial,none,paid'],
             'amount' => ['nullable', 'string', 'max:20'],
             'method' => ['nullable', 'string', 'max:60'],
             'reference' => ['nullable', 'string', 'max:100'],

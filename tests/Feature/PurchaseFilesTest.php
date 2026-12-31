@@ -67,7 +67,7 @@ class PurchaseFilesTest extends TestCase
             $items[] = ['what' => "{$drink->id}::", 'qty' => $qty, 'cost' => $cost, 'excise' => $excise];
         }
 
-        $this->signedIn($owner)->get('/purchases/create')->assertSee('Excise Tax Nig.')->assertSee('Total Rebate Value Base')->assertSee('Total quantity')->assertDontSee('Tax %');
+        $this->signedIn($owner)->get('/purchases/create')->assertSee('Total Qty Rcvd')->assertDontSee('Excise Tax Nig.')->assertDontSee('Total Rebate Value Base')->assertDontSee('Tax %');
         $this->post('/purchases', ['token' => (string) Str::uuid(), 'supplier_id' => $nbc->id, 'purchase_date' => now('Africa/Lagos')->toDateString(),
             'payment' => 'full', 'method' => 'Cash', 'tax_rate' => '7.5', 'items' => $items])->assertSessionHasNoErrors();
 
@@ -76,7 +76,7 @@ class PurchaseFilesTest extends TestCase
         $this->assertSame(5937840, $purchase->excise);
         $this->assertSame(19426752, $purchase->tax);
         $this->assertSame(278450111, $purchase->total);
-        $this->get("/purchases/{$purchase->id}")->assertSee('598')->assertSee('₦2,590,233.59')->assertSee('₦2,784,501.11');
+        $this->get("/purchases/{$purchase->id}")->assertSee('598')->assertDontSee('₦2,590,233.59')->assertDontSee('₦2,784,501.11');
 
         // Sending everything back takes the whole total off, excise included.
         $this->post("/purchases/{$purchase->id}/return", ['token' => (string) Str::uuid(), 'reason' => 'damaged', 'confirm' => '1',

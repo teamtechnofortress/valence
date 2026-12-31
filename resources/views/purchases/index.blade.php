@@ -7,10 +7,6 @@
 
 <div class="grid g4 stat-cards">
   <div class="card"><div class="stat-label">Total purchases</div><div class="stat" data-figure="count">{{ number_format($stats['count']) }}</div></div>
-  <div class="card"><div class="stat-label">Total value</div><div class="stat" data-figure="value">{{ money($stats['value']) }}</div><div class="small muted">Less anything sent back</div></div>
-  <div class="card"><div class="stat-label">Total paid</div><div class="stat" data-figure="paid">{{ money($stats['paid']) }}</div></div>
-  <div class="card"><div class="stat-label">Balance due</div><div class="stat" data-figure="due">{{ money($stats['due']) }}</div>
-    @if($stats['theyOwe'])<div class="small muted">Suppliers owe you {{ money($stats['theyOwe']) }}</div>@endif</div>
 </div>
 
 <form class="card filters" method="GET" action="{{ route('purchases.index') }}">
@@ -27,7 +23,7 @@
 
 <div class="card table-scroll credit-list">
   <table>
-    <thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Status</th><th class="right">Total</th><th class="right">Paid</th><th class="right">Balance</th><th>Due</th></tr></thead>
+    <thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Status</th></tr></thead>
     <tbody>
     @forelse($purchases as $purchase)
       @php [$tone, $word] = $purchase->badge(); @endphp
@@ -37,13 +33,9 @@
         <td>{{ $day($purchase->purchase_date) }}</td>
         <td>{{ $purchase->supplier->name }}</td>
         <td><span class="badge {{ $tone }}">{{ $word }}</span></td>
-        <td class="right">{{ money($purchase->netTotal()) }}</td>
-        <td class="right">{{ money($purchase->amount_paid) }}</td>
-        <td class="right">{{ money($purchase->balance()) }}</td>
-        <td>{{ $day($purchase->due_date) }}</td>
       </tr>
     @empty
-      <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No purchases match.' : 'No purchases yet.' }}</td></tr>
+      <tr><td colspan="4" class="muted" style="text-align:center;padding:24px">{{ $filters ? 'No purchases match.' : 'No purchases yet.' }}</td></tr>
     @endforelse
     </tbody>
   </table>

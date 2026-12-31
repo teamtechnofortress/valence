@@ -41,7 +41,7 @@ class Purchases
 
     /**
      * @param  array{token: string, supplier_id: int, invoice_no: ?string, purchase_date: string, due_date: ?string, notes: ?string,
-     *     tax_rate: ?string, items: array, payment: string, amount: ?string, method: ?string, reference: ?string, auth_code: ?string, from_till?: mixed}  $data
+     *     tax_rate: ?string, items: array, payment: string (full, partial, none or paid), amount: ?string, method: ?string, reference: ?string, auth_code: ?string, from_till?: mixed}  $data
      */
     public function record(User $user, array $data): Purchase
     {
@@ -62,22 +62,24 @@ class Purchases
         $lines = array_map(fn ($item) => $this->arrival($user, $this->line($user, $item), $item) + ['excise_each' => $this->excise($item)], array_values($data['items']));
         $sum = $this->totals($lines, $data['tax_rate'] ?? null);
 
+        // "paid": settled before the goods came (the client pays Coca-Cola first). No money is recorded here, only the status.
         $paid = match ($data['payment']) {
-            'full' => $sum['total'],
+            'full', 'paid' => $sum['total'],
             'partial' => Money::fromInput($data['amount']) ?? $this->fail('amount', 'Enter the amount paid.'),
             default => 0,
         };
         if ($data['payment'] === 'partial' && ($paid <= 0 || $paid >= $sum['total'])) {
             $this->fail('amount', 'A part payment must be above zero and less than '.Money::format($sum['total']).'.');
         }
-        if ($paid > 0) {
+        $settled = $data['payment'] === 'paid';
+        if ($paid > 0 && ! $settled) {
             $this->checkMethod($user, $data['method']);
         }
         $this->checkExpiry($user, $lines);
         $this->checkCode($user, $data['auth_code']);
 
         try {
-            return DB::transaction(fn () => $this->post($user, $supplier, $data, $lines, $sum, $paid));
+            return DB::transaction(fn () => $this->post($user, $supplier, $data, $lines, $sum, $paid, $settled));
         } catch (UniqueConstraintViolationException $e) {
             return Purchase::where('client_token', $data['token'])->first() ?? throw $e;
         }
@@ -200,7 +202,7 @@ class Purchases
         $this->checkInvoiceNo($supplierId, $invoiceNo);
     }
 
-    private function post(User $user, Supplier $supplier, array $data, array $lines, array $sum, int $paid): Purchase
+    private function post(User $user, Supplier $supplier, array $data, array $lines, array $sum, int $paid, bool $settled = false): Purchase
     {
         $purchase = Purchase::create([
             'store_id' => $user->store()?->id,
@@ -221,12 +223,12 @@ class Purchases
             $this->receive($user, $purchase, $line);
             $this->takeCost($user, $purchase, $line);
         }
-        if ($paid > 0) {
+        if ($paid > 0 && ! $settled) {
             $this->addPayment($user, $purchase, $paid, $data['method'], $data['reference'], 'new-'.$data['token']);
             $this->till($user, $purchase, $paid, $data);
         }
-        ActivityLogger::log('create', 'Purchases', "Recorded {$purchase->number} from {$supplier->name}: ".Money::format($purchase->total)
-            .', paid '.Money::format($paid), $user);
+        ActivityLogger::log('create', 'Purchases', "Recorded {$purchase->number} from {$supplier->name}"
+            .($settled ? ' (paid in advance)' : ': '.Money::format($purchase->total).', paid '.Money::format($paid)), $user);
 
         return $purchase;
     }
