@@ -128,7 +128,7 @@ class EscalationsTest extends TestCase
         $this->send($this->keeper, ['title' => 'A low one', 'priority' => 'low']);
         $this->send($this->keeper, ['title' => 'An urgent one', 'priority' => 'urgent']);
 
-        $this->signedIn($this->manager)->get('/escalations')->assertSee('2 new')->assertSeeInOrder(['An urgent one', 'A low one']);
-        $this->signedIn($this->keeper)->get('/escalations')->assertDontSee('2 new');
+        $this->signedIn($this->manager)->get('/escalations')->assertSee('nav-count"> (2)', false)->assertSeeInOrder(['An urgent one', 'A low one']);
+        $this->signedIn($this->keeper)->get('/escalations')->assertDontSee('nav-count"> (2)', false);
     }
 }

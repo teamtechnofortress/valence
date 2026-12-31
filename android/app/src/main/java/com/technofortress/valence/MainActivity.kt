@@ -134,7 +134,6 @@ class Session(json: JSONObject) {
 
 enum class Tab(val title: String, val icon: ImageVector, val section: String, vararg val needs: String) {
     Dashboard("Dashboard", Icons.Filled.Dashboard, "", "dashboard.view"),
-    Escalations("Reports & Escalations", Icons.Filled.Flag, "", "escalations.create"),
     Sell("New Sale", Icons.Filled.AddShoppingCart, "SALES", "sales.create", "sales.complete"),
     Saved("Saved Sales", Icons.Filled.Pause, "SALES", "sales.create", "sales.complete"),
     Sales("Sales History", Icons.Filled.ReceiptLong, "SALES", "sales.view"),
@@ -157,6 +156,7 @@ enum class Tab(val title: String, val icon: ImageVector, val section: String, va
     Customers("Salesmen", Icons.Filled.People, "MANAGEMENT / REPORTS", "customers.view"),
     Expenses("Expenses", Icons.Filled.Receipt, "MANAGEMENT / REPORTS", "expenses.view"),
     Reports("Reports", Icons.Filled.BarChart, "MANAGEMENT / REPORTS", "reports.view"),
+    Escalations("Reports & Escalations", Icons.Filled.Flag, "ADMINISTRATION", "escalations.create"),
     Team("Team", Icons.Filled.Group, "ADMINISTRATION", "team.view"),
     Roles("Roles", Icons.Filled.VpnKey, "ADMINISTRATION", "roles.view"),
     Logs("Activity Logs", Icons.Filled.History, "ADMINISTRATION", "logs.view"),

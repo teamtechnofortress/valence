@@ -11,7 +11,6 @@
 return [
     ['section' => null, 'items' => [
         ['label' => 'Dashboard', 'route' => 'dashboard', 'uri' => '/dashboard', 'permission' => 'dashboard.view', 'icon' => '▦', 'phase' => null],
-        ['label' => 'Reports & Escalations', 'route' => 'escalations.index', 'uri' => '/escalations', 'permission' => 'escalations.create', 'icon' => '⚑', 'phase' => null],
     ]],
     ['section' => 'SALES', 'items' => [
         ['label' => 'New Sale', 'route' => 'sales.create', 'uri' => '/sales/create', 'permission' => 'sales.create', 'icon' => '＋', 'phase' => null],
@@ -44,6 +43,7 @@ return [
         ['label' => 'Reports', 'route' => 'reports.index', 'uri' => '/reports', 'permission' => 'reports.view', 'icon' => '▨', 'phase' => null],
     ]],
     ['section' => 'ADMINISTRATION', 'items' => [
+        ['label' => 'Reports & Escalations', 'route' => 'escalations.index', 'uri' => '/escalations', 'permission' => 'escalations.create', 'icon' => '⚑', 'phase' => null],
         ['label' => 'Team', 'route' => 'users.index', 'uri' => '/users', 'permission' => 'team.view', 'icon' => '☺', 'phase' => null],
         ['label' => 'Roles', 'route' => 'roles.index', 'uri' => '/roles', 'permission' => 'roles.view', 'icon' => '⚿', 'phase' => null],
         ['label' => 'Activity Logs', 'route' => 'logs.index', 'uri' => '/logs', 'permission' => 'logs.view', 'icon' => '☷', 'phase' => null],

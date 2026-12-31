@@ -34,7 +34,7 @@
           @if($section['section'])<div class="nav-section">{{ $section['section'] }}</div>@endif
           @foreach($visible as $item)
             <a href="{{ route($item['route']) }}" class="{{ ltrim($item['uri'], '/') === $current ? 'active' : '' }}">
-              <span class="ico">{{ $item['icon'] }}</span>{{ $item['label'] }}@if($item['route'] === 'sales.waiting' && ($waiting = \App\Models\SavedSale::count()))<b class="nav-count"> ({{ $waiting }})</b>@endif @if($item['route'] === 'escalations.index' && ($fresh = \App\Models\Escalation::waitingFor($me)))<b class="nav-count"> ({{ $fresh }} new)</b>@endif @if($item['phase'])<span class="soon">soon</span>@endif
+              <span class="ico">{{ $item['icon'] }}</span>{{ $item['label'] }}@if($item['route'] === 'sales.waiting' && ($waiting = \App\Models\SavedSale::count()))<b class="nav-count"> ({{ $waiting }})</b>@endif @if($item['route'] === 'escalations.index' && ($fresh = \App\Models\Escalation::waitingFor($me)))<b class="nav-count"> ({{ $fresh }})</b>@endif @if($item['phase'])<span class="soon">soon</span>@endif
             </a>
           @endforeach
         @endif
