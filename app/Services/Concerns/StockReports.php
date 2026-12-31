@@ -32,9 +32,21 @@ trait StockReports
         $fallback = (float) $this->settings->get($user->business_id, 'low_stock_threshold');
         $products = Product::with(['category', 'variants'])->orderBy('name')->get();
 
+        // Stock as at the end date: what is on the shelf now, less everything that moved after that day.
+        $today = Carbon::now($this->zone)->toDateString();
+        $asAtNow = $f['to'] >= $today;
+        $after = $asAtNow ? collect() : $this->movements(['from' => Carbon::parse($f['to'])->addDay()->toDateString(), 'to' => $today] + $f)->groupBy('product_id');
+        $unsure = [];
+
         $rows = $low = [];
         $value = $retail = $out = 0;
         foreach ($products as $p) {
+            $back = (float) ($after[$p->id] ?? collect())->sum('qty');
+            if ($back != 0 && $p->has_variants) {
+                $unsure[] = $p->name;
+                $back = 0;
+            }
+            $p->stock = round((float) $p->stock - $back, 3);
             $level = (float) $p->min_stock_level > 0 ? (float) $p->min_stock_level : $fallback;
             $state = match (true) {
                 $p->status !== 'active' => 'Inactive',
@@ -83,7 +95,7 @@ trait StockReports
         return [
             'cards' => [
                 $this->card('Products', $products->count(), 'int'),
-                $this->card('Stock value at cost', $value, note: 'As at now'),
+                $this->card('Stock value at cost', $value, note: $asAtNow ? 'As at now' : 'As at '.$this->date($f['to'])),
                 $this->card('Value at selling price', $retail),
                 $this->card('Low stock', count($low), 'int', 'Including out of stock'),
                 $this->card('Out of stock', $out, 'int'),
@@ -100,7 +112,12 @@ trait StockReports
                 $this->table('Each movement', ['Date' => 'text', 'Product' => 'text', 'Movement' => 'text', 'Quantity' => 'number', 'Unit' => 'text', 'Reference' => 'text'],
                     $detail, null, 'Nothing moved.', excelOnly: true),
             ],
-            'notes' => ['Stock on hand and its value are as at now; the dates apply to the movements. Opening stock and figures typed straight onto a product are not listed as movements.'],
+            'notes' => array_filter([
+                $asAtNow
+                    ? 'Stock on hand and its value are as at now. The movements are for the dates chosen. Opening stock and figures typed straight onto a product are not listed as movements.'
+                    : 'Stock on hand and its value are as they were at the end of '.$this->date($f['to']).', worked out from today\'s stock less what moved after that day, at today\'s cost prices. The movements are for the dates chosen. Opening stock and figures typed straight onto a product are not listed as movements, so before the figures were first entered this can be out.',
+                $unsure ? 'Products with sizes are shown as they are now: '.implode(', ', $unsure).'.' : null,
+            ]),
         ];
     }
 

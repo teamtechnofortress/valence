@@ -241,9 +241,12 @@ class ReportsRecordsTest extends TestCase
         // Water is under its minimum of 200.
         $this->assertSame(1, $cards['Low stock']);
         $this->assertSame(['Water 75cl'], array_keys($this->rows($url, 'Low stock')));
-        // Stock on hand is today's whatever the dates; the movements are not.
-        $this->assertSame($cards['Stock value at cost'], $this->cards('/reports/inventory?from=2026-11-01&to=2026-11-30')['Stock value at cost']);
-        $this->assertSame([], $this->table('/reports/inventory?from=2026-11-01&to=2026-11-30', 'Movements by product')['rows']);
+        // Stock on hand is as it was at the end date: at the end of November nothing had moved yet.
+        $november = '/reports/inventory?from=2026-11-01&to=2026-11-30';
+        $this->assertSame(960 * 30000 + 100 * 10000, $this->cards($november)['Stock value at cost']);
+        $this->assertSame(960.0, $this->rows($november, 'Stock on hand')['Malt 33cl'][2]);
+        $this->assertSame([], $this->table($november, 'Movements by product')['rows']);
+        $this->get($november)->assertSee('as they were at the end of');
     }
 
     public function test_damaged_drinks_and_damaged_crates_appear(): void
